@@ -1,0 +1,52 @@
+{
+  "name": "rulekit-cli",
+  "version": "0.1.0",
+  "description": "Install and maintain curated AI coding rules across Claude Code, Cursor, Codex, and Windsurf.",
+  "type": "module",
+  "bin": {
+    "rulekit": "bin/rulekit.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kaarnyx/rulekit.git"
+  },
+  "homepage": "https://github.com/Kaarnyx/rulekit#readme",
+  "bugs": {
+    "url": "https://github.com/Kaarnyx/rulekit/issues"
+  },
+  "keywords": [
+    "ai",
+    "ai-agents",
+    "coding-agents",
+    "claude-code",
+    "cursor",
+    "codex",
+    "windsurf",
+    "agents-md",
+    "ai-rules",
+    "developer-tools",
+    "cli",
+    "prompt-engineering",
+    "developer-experience"
+  ],
+  "files": [
+    "bin/rulekit.js",
+    "src/*.js",
+    "src/adapters/*.js",
+    "templates/*/rules.md",
+    "templates/*/template.json",
+    "templates/core/version.json",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "lint": "node scripts/check-syntax.js",
+    "validate:templates": "node scripts/validate-templates.js",
+    "verify:package": "node scripts/verify-package.js",
+    "check": "npm run lint && npm run validate:templates && npm test && npm run verify:package"
+  }
+}

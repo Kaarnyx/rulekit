@@ -1,0 +1,19 @@
+{
+  "id": "rust",
+  "name": "Rust",
+  "description": "Ownership, explicit errors, safe concurrency, and Cargo checks.",
+  "version": "1.0.0",
+  "tags": [
+    "systems",
+    "cargo"
+  ],
+  "aliases": [],
+  "patterns": [
+    "**/*.rs",
+    "Cargo.toml"
+  ],
+  "compatibility": "Stable Rust and the repository’s declared minimum Rust version and edition.",
+  "references": [
+    "https://doc.rust-lang.org/book/"
+  ]
+}

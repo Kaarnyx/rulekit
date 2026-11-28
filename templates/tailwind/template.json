@@ -1,0 +1,23 @@
+{
+  "id": "tailwind",
+  "name": "Tailwind CSS",
+  "description": "Accessible utility-first styling and version-aware configuration.",
+  "version": "1.0.0",
+  "tags": [
+    "css",
+    "design",
+    "accessibility"
+  ],
+  "aliases": [
+    "tailwindcss"
+  ],
+  "patterns": [
+    "**/*.css",
+    "tailwind.config.*",
+    "**/*.tsx"
+  ],
+  "compatibility": "Tailwind CSS v3 and v4. Confirm the version and integration before editing.",
+  "references": [
+    "https://tailwindcss.com/docs/upgrade-guide"
+  ]
+}

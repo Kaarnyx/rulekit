@@ -1,0 +1,24 @@
+{
+  "id": "fastapi",
+  "name": "Python and FastAPI",
+  "description": "Typed API contracts, asynchronous I/O, and resource lifecycles.",
+  "version": "1.0.0",
+  "tags": [
+    "python",
+    "api",
+    "backend"
+  ],
+  "aliases": [
+    "python",
+    "python-fastapi"
+  ],
+  "patterns": [
+    "**/*.py",
+    "pyproject.toml",
+    "requirements*.txt"
+  ],
+  "compatibility": "Use the installed FastAPI and Pydantic versions. The python alias selects FastAPI.",
+  "references": [
+    "https://fastapi.tiangolo.com/"
+  ]
+}

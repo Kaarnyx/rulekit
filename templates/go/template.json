@@ -1,0 +1,22 @@
+{
+  "id": "go",
+  "name": "Go",
+  "description": "Explicit errors, context-aware concurrency, and dependable HTTP services.",
+  "version": "1.0.0",
+  "tags": [
+    "golang",
+    "concurrency",
+    "backend"
+  ],
+  "aliases": [
+    "golang"
+  ],
+  "patterns": [
+    "**/*.go",
+    "go.mod"
+  ],
+  "compatibility": "Use the module’s declared Go version and the project’s toolchain policy.",
+  "references": [
+    "https://go.dev/doc/effective_go"
+  ]
+}

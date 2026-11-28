@@ -1,0 +1,23 @@
+{
+  "id": "nextjs",
+  "name": "Next.js",
+  "description": "Server/client boundaries, routing, caching, and secure application behavior.",
+  "version": "1.0.0",
+  "tags": [
+    "web",
+    "routing",
+    "server-components"
+  ],
+  "aliases": [
+    "next"
+  ],
+  "patterns": [
+    "next.config.*",
+    "app/**/*",
+    "pages/**/*"
+  ],
+  "compatibility": "App Router and Pages Router. Verify APIs against the installed major.",
+  "references": [
+    "https://nextjs.org/docs/app"
+  ]
+}

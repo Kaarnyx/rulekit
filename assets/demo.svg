@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 175" role="img" aria-labelledby="title desc">
+  <title id="title">RuleKit installs Next.js rules for Claude Code</title>
+  <desc id="desc">An offline npm exec installation created CLAUDE.md and .rulekit/manifest.json in an isolated project.</desc>
+  <rect width="720" height="175" rx="14" fill="#14223a"/>
+  <circle cx="24" cy="23" r="4" fill="#ff8989"/><circle cx="39" cy="23" r="4" fill="#ffd08f"/><circle cx="54" cy="23" r="4" fill="#78efc8"/>
+  <text x="70" y="27" font-family="system-ui,sans-serif" font-size="13" fill="#c3cee1">Local package verification</text>
+  <g font-family="Consolas,Menlo,monospace" font-size="16" fill="#fff">
+    <text x="23" y="65">$ npm exec --offline --yes=false -- rulekit</text>
+    <text x="43" y="87">add nextjs --agent claude</text>
+    <text x="23" y="120"><tspan fill="#78efc8">[OK]</tspan> create CLAUDE.md</text>
+    <text x="23" y="145"><tspan fill="#78efc8">[OK]</tspan> create .rulekit/manifest.json</text>
+  </g>
+</svg>

@@ -1,0 +1,20 @@
+{
+  "id": "react",
+  "name": "React",
+  "description": "Component composition, state ownership, effects, and accessible UI.",
+  "version": "1.0.0",
+  "tags": [
+    "web",
+    "ui",
+    "hooks"
+  ],
+  "aliases": [],
+  "patterns": [
+    "**/*.jsx",
+    "**/*.tsx"
+  ],
+  "compatibility": "Function components and Hooks. Preserve existing class boundaries where appropriate.",
+  "references": [
+    "https://react.dev/learn"
+  ]
+}

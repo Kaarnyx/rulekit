@@ -1,0 +1,24 @@
+{
+  "id": "nodejs",
+  "name": "Node.js",
+  "description": "Native APIs, asynchronous I/O, process lifecycle, and filesystem safety.",
+  "version": "1.0.0",
+  "tags": [
+    "javascript",
+    "runtime",
+    "backend"
+  ],
+  "aliases": [
+    "node"
+  ],
+  "patterns": [
+    "**/*.js",
+    "**/*.mjs",
+    "**/*.cjs",
+    "package.json"
+  ],
+  "compatibility": "Use a maintained Node.js LTS and respect the project’s declared minimum runtime.",
+  "references": [
+    "https://nodejs.org/en/about/previous-releases"
+  ]
+}

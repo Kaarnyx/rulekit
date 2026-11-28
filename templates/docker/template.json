@@ -1,0 +1,23 @@
+{
+  "id": "docker",
+  "name": "Docker",
+  "description": "Reproducible builds, least-privilege runtime, and verifiable Compose workflows.",
+  "version": "1.0.0",
+  "tags": [
+    "containers",
+    "devops"
+  ],
+  "aliases": [
+    "containers"
+  ],
+  "patterns": [
+    "Dockerfile*",
+    "**/Dockerfile*",
+    "compose*.yml",
+    "compose*.yaml"
+  ],
+  "compatibility": "Use BuildKit and Compose v2 where available. Verify deployment platform support.",
+  "references": [
+    "https://docs.docker.com/build/building/best-practices/"
+  ]
+}

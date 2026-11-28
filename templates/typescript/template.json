@@ -1,0 +1,22 @@
+{
+  "id": "typescript",
+  "name": "TypeScript",
+  "description": "Strict contracts, runtime validation, and safe type evolution.",
+  "version": "1.0.0",
+  "tags": [
+    "javascript",
+    "types"
+  ],
+  "aliases": [
+    "ts"
+  ],
+  "patterns": [
+    "**/*.ts",
+    "**/*.tsx",
+    "tsconfig*.json"
+  ],
+  "compatibility": "Strict projects and incremental adoption in existing TypeScript configurations.",
+  "references": [
+    "https://www.typescriptlang.org/docs/handbook/intro.html"
+  ]
+}

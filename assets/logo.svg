@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" role="img" aria-label="RuleKit logo">
+  <rect width="72" height="72" rx="16" fill="#14223a"/>
+  <path d="M17 28 36 17 55 28 36 39Z M17 38l19 11 19-11M17 48l19 11 19-11"
+        stroke="#78efc8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="36" cy="28" r="3.5" fill="#fff"/>
+</svg>

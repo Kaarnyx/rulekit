@@ -1,0 +1,20 @@
+{
+  "id": "supabase",
+  "name": "Supabase",
+  "description": "PostgreSQL migrations, RLS, storage policies, and tenant isolation.",
+  "version": "1.0.0",
+  "tags": [
+    "postgresql",
+    "security",
+    "database"
+  ],
+  "aliases": [],
+  "patterns": [
+    "supabase/**/*",
+    "**/*.sql"
+  ],
+  "compatibility": "Supabase PostgreSQL and the project’s installed client SDK.",
+  "references": [
+    "https://supabase.com/docs/guides/database/postgres/row-level-security"
+  ]
+}
