@@ -8,33 +8,38 @@ Install and maintain stack-specific instructions for Claude Code, Cursor, Codex,
 
 ![License MIT](https://img.shields.io/badge/license-MIT-blue) ![Node.js 22 or newer](https://img.shields.io/badge/Node.js-22%2B-43853d) ![Runtime dependencies zero](https://img.shields.io/badge/runtime_dependencies-0-16725d)
 
-After npm publication:
-
-```sh
-npx rulekit-cli add nextjs --agent claude
-```
-
-## Why RuleKit?
-
-Start with stack-specific guidance and maintain it across agents from one template library. Preview before writing, retain team instructions, and see which generated rules changed or need an update.
+[![CI](https://github.com/Kaarnyx/rulekit/actions/workflows/ci.yml/badge.svg)](https://github.com/Kaarnyx/rulekit/actions/workflows/ci.yml)
 
 ## Quick start
 
-From a local source checkout, use Node.js 22 or newer:
+Install Node.js 22 or newer and Git. From the project where you want coding rules:
 
 ```sh
-node bin/rulekit.js list
-node bin/rulekit.js show nextjs --agent cursor
-node bin/rulekit.js add nextjs --agent claude --dry-run
+npx --yes --package=github:Kaarnyx/rulekit rulekit --version
+npx --yes --package=github:Kaarnyx/rulekit rulekit list
+npx --yes --package=github:Kaarnyx/rulekit rulekit add nextjs --agent claude --dry-run
+npx --yes --package=github:Kaarnyx/rulekit rulekit add nextjs --agent claude
 ```
 
-[Verified terminal demonstration](assets/demo.svg)
+The last command installs Next.js guidance in `CLAUDE.md` and tracks the managed rules in `.rulekit/manifest.json`. Use `npx.cmd` instead of `npx` if Windows PowerShell blocks the script shim. [Terminal demonstration](assets/demo.svg)
 
-## Installation
+## Installation and releases
 
-To try the package before publication, run `npm pack` in the checkout. In a separate project, run `npm install --save-dev /path/to/rulekit-cli-0.1.0.tgz`, then `npm exec -- rulekit --help`. PowerShell users can use `npm.cmd` if script execution is restricted.
+GitHub is the primary distribution channel. The quick-start commands follow the default branch. Once the **v0.1.0** tag is published, pin that version for reproducible installs:
 
-After publication, use `npx rulekit-cli` for one-off commands or `npm install --save-dev rulekit-cli` for a locked team version. For a global install, run `npm install --global rulekit-cli`, then run `rulekit --version` or `rulekit list`. To see how to enable the repository and npm badges after publication, see the [release guide](docs/release-guide.md).
+```sh
+npx --yes --package=github:Kaarnyx/rulekit#v0.1.0 rulekit --version
+npx --yes --package=github:Kaarnyx/rulekit#v0.1.0 rulekit add nextjs --agent claude
+```
+
+Once the release is published, download the TGZ or ZIP from [GitHub Releases](https://github.com/Kaarnyx/rulekit/releases). Install the downloaded TGZ into your project with `npm install --save-dev ./rulekit-cli-0.1.0.tgz` and run `npm exec -- rulekit list`. To use the ZIP, extract it and run `node bin/rulekit.js list` from the extracted directory. The npm registry publication is postponed.
+
+## Features
+
+- Install ten technology templates across four coding agents from one catalog.
+- Detect supported technologies from project files and preview changes before writing.
+- Keep existing instructions, detect edits to managed rules, and preview updates or removal.
+- Update from the templates bundled with the version you run. RuleKit has zero runtime dependencies and needs no account or API key at runtime.
 
 ## Supported AI agents
 
@@ -80,27 +85,27 @@ Use `--cwd <directory>` for project operations, `--no-color` or `NO_COLOR` for p
 
 ## Real usage examples
 
-The examples below use the published package command. In a source checkout substitute `node bin/rulekit.js`.
+The examples use the GitHub package. In a source checkout, use `node bin/rulekit.js` in place of the GitHub command prefix.
 
 ```sh
-npx rulekit-cli add nextjs --agent claude
-npx rulekit-cli add react --agent cursor
-npx rulekit-cli add fastapi --agent codex
-npx rulekit-cli add rust --agent windsurf
-npx rulekit-cli status --json
-npx rulekit-cli update --dry-run
-npx rulekit-cli remove rust --agent windsurf
+npx --yes --package=github:Kaarnyx/rulekit rulekit add nextjs --agent claude
+npx --yes --package=github:Kaarnyx/rulekit rulekit add react --agent cursor
+npx --yes --package=github:Kaarnyx/rulekit rulekit add fastapi --agent codex
+npx --yes --package=github:Kaarnyx/rulekit rulekit add rust --agent windsurf
+npx --yes --package=github:Kaarnyx/rulekit rulekit status --json
+npx --yes --package=github:Kaarnyx/rulekit rulekit update --dry-run
+npx --yes --package=github:Kaarnyx/rulekit rulekit remove rust --agent windsurf
 ```
 
 ## Automatic stack detection
 
-Use `npx rulekit-cli init --agent codex --dry-run` to review the signals behind each candidate. When satisfied, run `npx rulekit-cli init --agent codex` and confirm. In CI, use `--yes` with an explicit agent. Detection uses selected root-level package dependencies and configuration filenames, plus FastAPI dependency declarations and Supabase CLI configuration. Signals can be incomplete in a monorepo. Run from the intended package directory or use `--cwd`.
+Use `npx --yes --package=github:Kaarnyx/rulekit rulekit init --agent codex --dry-run` to review the signals behind each candidate. When satisfied, run `npx --yes --package=github:Kaarnyx/rulekit rulekit init --agent codex` and confirm. In CI, use `--yes` with an explicit agent. Detection uses selected root-level package dependencies and configuration filenames, plus FastAPI dependency declarations and Supabase CLI configuration. Signals can be incomplete in a monorepo. Run from the intended package directory or use `--cwd`.
 
 ## Combining multiple templates
 
 ```sh
-npx rulekit-cli add nextjs typescript tailwind supabase --agent claude,codex
-npx rulekit-cli add nextjs --agent all
+npx --yes --package=github:Kaarnyx/rulekit rulekit add nextjs typescript tailwind supabase --agent claude,codex
+npx --yes --package=github:Kaarnyx/rulekit rulekit add nextjs --agent all
 ```
 
 Aliases and repeated IDs resolve to one rule per agent. Every installation includes one shared workflow for each selected agent.
@@ -115,11 +120,11 @@ Canonical Markdown and versioned metadata ship with the CLI. Adapters render nat
 
 ## Privacy and security
 
-RuleKit has zero runtime dependencies and makes no network calls. npm may contact the registry for installation. RuleKit neither sends source code to AI services nor runs rule content. See the [security policy](SECURITY.md) for the filesystem trust model and private reporting.
+RuleKit has zero runtime dependencies and makes no network calls. The installation command fetches the package from GitHub. The CLI runs offline after installation. RuleKit neither sends source code to AI services nor runs rule content. See the [security policy](SECURITY.md) for the filesystem trust model and private reporting.
 
 ## Contributing
 
-Start with the [contribution guide](CONTRIBUTING.md) or the [template authoring guide](docs/template-authoring.md). Markdown contributions are welcome.
+Start with the [contribution guide](CONTRIBUTING.md) or the [template authoring guide](docs/template-authoring.md). For a general bug, use [GitHub Issues](https://github.com/Kaarnyx/rulekit/issues) and include the version and reproduction steps. For documentation or template changes, make a focused pull request and run `npm run check` before submitting.
 
 ## Roadmap
 
