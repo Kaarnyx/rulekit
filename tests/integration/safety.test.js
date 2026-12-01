@@ -211,6 +211,18 @@ test('restore rejects a linked backup and a linked destination', t => {
   assert.deepEqual(readdirSync(outside), []);
 });
 
+test('scratch canonicalizes a project created beneath a temporary directory alias', t => {
+  const parent = scratch(t);
+  const target = path.join(parent, 'target');
+  const alias = path.join(parent, 'alias');
+  mkdirSync(target);
+  symlinkSync(target, alias, process.platform === 'win32' ? 'junction' : 'dir');
+
+  const root = scratch(t, alias);
+  assert.deepEqual(readManifest(root).manifest.agents, {});
+  assert.equal(path.dirname(root), target);
+});
+
 test('restore transaction rolls back recovery files and rule writes when publishing the manifest fails', t => {
   const root = scratch(t);
   success(root, 'add', 'nodejs', '--agent', 'codex');
