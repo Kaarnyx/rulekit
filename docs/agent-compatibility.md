@@ -10,3 +10,7 @@ Documentation reviewed on 2026-11-28. Automated tests validate emitted files. Ag
 | Windsurf | `.windsurf/rules/rulekit-*.md` | Core uses `trigger: always_on`. Technology rules use `trigger: model_decision` with a description. Newer Devin Local documentation confirms loading the legacy Windsurf rules directory. Each emitted rule is bounded to 12,000 characters. | [Workspace rules and migration](https://docs.devin.ai/desktop/devin-local/customizations) |
 
 Paths are relative to the working directory or explicit `--cwd`. RuleKit does not find a Git root or rewrite nested or personal rules. Detection uses existing agent paths as hints and prompts when several choices are plausible. Select an explicit agent in scripts. When moving an existing Claude project from fallback AGENTS.md, check how current instructions are loaded before and after installation.
+
+Use the [real-world compatibility checklist](compatibility-checklist.md) to record live agent behavior by version and platform.
+
+The Cursor rules documentation link may redirect to Grok Build documentation. Confirm the behavior in the Cursor version you use and include that version in any compatibility report.

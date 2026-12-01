@@ -2,6 +2,8 @@
 
 GitHub is RuleKit's primary distribution channel. npm registry publishing is postponed. Building and installing a local TGZ does not require an npm account.
 
+The v0.1.0 tag and release already exist. For README and launch documentation updates, commit the changes on the default branch and review CI. Use the tagging and release steps below only when preparing a new version, with the version and asset names updated accordingly.
+
 ## Prepare the release commit
 
 Use Node.js 22 or newer, Git, and the GitHub CLI. Open PowerShell in the RuleKit checkout. Use your GitHub-provided noreply address for commits if you want to keep your personal email private.

@@ -8,23 +8,19 @@ Use topics such as `ai-coding-agents`, `claude-code`, `cursor`, `openai-codex`, 
 
 Ask early users which template they tried, which local conventions they kept, and where agent activation was unclear. Use issue forms and a feedback discussion if enabled. Reply to reports with reproducible follow-up questions. Acknowledge contributors by name or handle with their permission in release notes. Review issues regularly, maintain dependencies and docs, and write clear release notes for behavior and template changes.
 
-## Announcement drafts
+## Seven-day launch plan
 
-**Show HN or a forum**
+| Day | Work |
+| --- | --- |
+| 1 | Verify the pinned install, release downloads, and README demo. Publish the DEV walkthrough after approval, with one clear request for feedback. |
+| 2 | Submit Show HN if RuleKit has not already had a Show HN. Stay available to explain why you built it and answer practical questions. |
+| 3 | Share the short X post. Reply to substantive feedback and record reproducible issues in GitHub Issues. |
+| 4 | Share in one relevant subreddit if its rules permit maintainer posts. Use the subreddit-specific format and disclose your role. |
+| 5 | Ask for compatibility feedback in one relevant Discord channel that accepts project showcases. Keep the request specific and respond in the same thread. |
+| 6 | Run the [agent compatibility checklist](compatibility-checklist.md) where you have access. Publish only observed results. Turn reproducible issues into focused tasks. |
+| 7 | Summarize recurring feedback, thank contributors who agree to be credited, and prioritize fixes and documentation. Keep one place for ongoing support. |
 
-> Show HN: RuleKit — versioned project instructions for four AI coding agents
->
-> I built a local CLI for installing and maintaining stack-specific instructions across Claude Code, Cursor, Codex, and Windsurf. It ships ten templates and gives you a dry run before touching project files. Try `npx --yes --package=github:Kaarnyx/rulekit#v0.1.0 rulekit add nextjs --agent claude --dry-run`. I’d like feedback from teams that already maintain their own instructions. What would you need to trust an update?
-
-**Dev.to or LinkedIn**
-
-> AI coding instructions drift when the same project supports several assistants. RuleKit installs from one versioned template library and records what it generated. The first release includes Next.js, React, TypeScript, FastAPI, and six more stacks. The repo includes a real installation example and contribution instructions for adding Markdown templates. Try a dry run on a small project and tell me which detection signal or rule needs work.
-
-**X or short community post**
-
-> RuleKit installs project rules for Claude Code, Cursor, Codex, and Windsurf. Try `npx --yes --package=github:Kaarnyx/rulekit#v0.1.0 rulekit list`. I’d welcome feedback on how the rules fit your project.
-
-Attach the verified GitHub Release link and mention your role. Share on Show HN, relevant Reddit or Discord developer communities, Dev.to, Product Hunt, X, and LinkedIn when their rules permit. Tailor posts to each community, answer questions directly, and avoid repeated cross-posts or unsolicited messages.
+Use the [platform-specific drafts](launch-posts.md) after owner approval. Check each venue at posting time. For Hacker News, follow the [Show HN guidelines](https://news.ycombinator.com/showhn.html). On Reddit and Discord, check the subreddit or server rules and use its designated showcase channel when one exists. Skip venues that prohibit the post. Avoid repeated cross-posts, unsolicited messages, vote requests, purchased stars, and coordinated engagement.
 
 ## First contribution issues
 
