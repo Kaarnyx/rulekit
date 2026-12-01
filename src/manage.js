@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { backupChanges } from './backups.js';
 import { adapters } from './adapters/index.js';
 import { compareVersions } from './catalog.js';
 import { digest, preflight, snapshot } from './filesystem.js';
@@ -60,8 +60,8 @@ export function plan(root, loaded, catalog, { command, agentIds, ids, force }) {
   const next = structuredClone(loaded.manifest);
   const changes = [];
   const warnings = [];
-  const backups = [];
-  const backupRun = randomUUID();
+  let needsBackup = false;
+
   const stage = (path, before, after) => {
     if (before.text !== after) changes.push({ path, before, after });
   };
@@ -90,7 +90,7 @@ export function plan(root, loaded, catalog, { command, agentIds, ids, force }) {
     }
     const updated = {};
     const replacements = new Map();
-    const backedUp = new Set();
+
     for (const id of new Set([...Object.keys(config.rules), ...wanted])) {
       const old = own(config.rules, id);
       const template = bundled(catalog, id);
@@ -128,13 +128,7 @@ export function plan(root, loaded, catalog, { command, agentIds, ids, force }) {
         }
         if (old && state === 'ok' && digest(rendered) === old.hash) rendered = current;
       }
-      if (state === 'modified' && current !== rendered && !backedUp.has(file)) {
-        backedUp.add(file);
-        const backupPath = `.rulekit/backups/${backupRun}/${file.replaceAll('/', '_')}.bak`;
-        const before = snapshot(root, backupPath);
-        if (before.text !== null) throw new Error(`Backup destination already exists: ${backupPath}`);
-        backups.push({ path: backupPath, before, after: group.before.get(file).text, mode: 0o600 });
-      }
+      if (state === 'modified' && current !== rendered) needsBackup = true;
       if (retained) {
         updated[id] = { version, path: file, section: group.sharedFile ? id : null, hash: digest(rendered) };
       }
@@ -165,7 +159,9 @@ export function plan(root, loaded, catalog, { command, agentIds, ids, force }) {
   if (JSON.stringify(loaded.manifest) !== JSON.stringify(next)) {
     stage(manifestPath, loaded.before, JSON.stringify(next, null, 2) + '\n');
   }
+  const nextText = changes.find(change => change.path === manifestPath)?.after ?? loaded.before.text;
+  const backups = needsBackup ? backupChanges(root, changes, loaded.before.text, nextText, 'force') : [];
   const planned = [...backups, ...changes];
   for (const change of planned) preflight(root, change);
-  return { changes: planned, warnings };
+  return { changes: planned, warnings, manifest: next };
 }

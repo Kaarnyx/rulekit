@@ -12,7 +12,7 @@ Install and maintain stack-specific instructions for Claude Code, Cursor, Codex,
 
 ![Animated terminal demo showing the RuleKit version, template list, Next.js dry run, installation, and status](assets/demo.gif)
 
-[Static terminal demo](assets/demo.svg) | [Release v0.1.0 and downloads](https://github.com/Kaarnyx/rulekit/releases/tag/v0.1.0)
+[v0.1.1 terminal transcript](docs/demo-v0.1.1.md) | [v0.1.0 static demo](assets/demo.svg) | [Release v0.1.0 and downloads](https://github.com/Kaarnyx/rulekit/releases/tag/v0.1.0)
 
 ## Quick start
 
@@ -32,7 +32,7 @@ This example manages a section in `CLAUDE.md` and records ownership in `.rulekit
 - **Release TGZ.** Download `rulekit-cli-0.1.0.tgz` from the [v0.1.0 release](https://github.com/Kaarnyx/rulekit/releases/tag/v0.1.0), put it in your project directory, and run `npm install --save-dev ./rulekit-cli-0.1.0.tgz` followed by `npm exec -- rulekit list`.
 - **Source ZIP.** Download and extract `rulekit-v0.1.0.zip`, then run `node bin/rulekit.js list` from the extracted directory.
 
-GitHub is the primary distribution channel. npm registry publication is postponed.
+GitHub is the primary distribution channel. The examples above pin the published v0.1.0 release. To try the v0.1.1 commands below before publication, use a source checkout and replace `rulekit` with `node bin/rulekit.js`. See the [v0.1.1 release notes](docs/release-v0.1.1.md). npm registry publication is postponed.
 
 ## Features
 
@@ -79,6 +79,9 @@ See [activation and scope](docs/agent-compatibility.md) and the [live compatibil
 | `status` | List ownership, drift, and bundled updates | `--json` |
 | `update` | Apply revisions bundled in the running release | `--agent`, `--dry-run`, `--force` |
 | `remove <template...>` | Remove the selected rules | `--agent`, `--dry-run`, `--force` |
+| `conflicts` | Audit local rules and supported contradictions (v0.1.1) | `--agent`, `--json`, `--context`, `--config-root` |
+| `backups` | List backups and integrity findings (v0.1.1) | `--json` |
+| `restore <backup-id>` | Preview or confirm restoration (v0.1.1) | `--yes`, `--dry-run`, `--json`, `--context`, `--config-root` |
 | `doctor` | Diagnose metadata, rule drift, and permission issues | `--json` |
 
 Use `--cwd <directory>` for project operations, `--no-color` or `NO_COLOR` for plain output, and `--help` or `--version` for CLI details. Exit codes are 0 for success, 1 for operation failures or doctor findings, and 2 for usage errors.
@@ -113,6 +116,30 @@ Aliases and repeated IDs resolve to one rule per agent. Every installation inclu
 ## Safe file management
 
 Existing human text in `CLAUDE.md` and `AGENTS.md` stays outside RuleKit markers. Dedicated files with an unowned name are preserved, including with `--force`. If you edit a managed section, `status` shows the change and updates or removals that would replace it require `--force`. RuleKit backs up affected files under `.rulekit/backups/` before replacement. Keep enduring custom instructions outside markers or in separate agent rules. A dry run writes nothing.
+
+## Conflict discovery and previews
+
+```sh
+rulekit conflicts --agent claude
+rulekit conflicts --agent cursor,codex --context apps/web --json
+rulekit update --force --dry-run --json
+```
+
+`conflicts` defaults to all four agents. A preview shows absolute paths, existing project content by ownership, numbered additions and removals, backup destinations, and before/after rule discovery. `--json` also works with the dry-run forms of `add`, `init`, `remove`, and `restore`. The diff displays up to 2,000 changed lines per file. Each preview gets fresh planned backup IDs. The filesystem may update access time on reads. The CLI performs no timestamp writes.
+
+`--context` selects an existing project-relative directory for nested discovery. `--config-root` substitutes an isolated home for personal rule discovery. RuleKit reads only the supported rule paths and does not print entire personal rule files. Project diffs can include sensitive text. Review them locally before sharing.
+
+The matcher recognizes whole English directives like `Use pnpm`, `Package manager: npm`, `Indentation: tabs`, `Use 2 spaces for indentation`, `Formatter: Prettier`, and opposite `Use ESLint` and `Do not use ESLint` directives. Supported package managers are npm, pnpm, Yarn and Bun. Supported formatters are Prettier, Biome and dprint. The explicit use/avoid list also includes TypeScript, JavaScript and Docker. The matcher skips fenced and indented code and HTML comments. It does not interpret arbitrary prose, agent configuration or imported files, and does not automatically resolve conflicts. See [agent compatibility](docs/agent-compatibility.md) for documented precedence and conditional rules.
+
+## Restore a backup
+
+```sh
+rulekit backups --json
+rulekit restore <backup-id> --dry-run
+rulekit restore <backup-id>
+```
+
+Use `--yes` to confirm in automation. Restore verifies new backup payload checksums, checks project ownership, saves the current bytes in a recovery backup and applies the restore with the manifest. A restored managed customization still appears as drift. v0.1.0 backups can be restored when current ownership can be verified. They lack historical manifest snapshots and checksums. Keep backups private and outside version control.
 
 ## How RuleKit works
 

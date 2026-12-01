@@ -23,3 +23,9 @@ The Node filesystem APIs used here resolve paths by name. Checks and writes are 
 ## Repository setup
 
 Before announcing the release, enable **Private vulnerability reporting** under **Settings → Advanced Security** and confirm the **Report a vulnerability** button is visible to signed-in users without repository write access. Subscribe to security notifications so maintainers receive new reports. [GitHub setup instructions](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository)
+
+## Discovery and restore
+
+Discovery reads only supported personal rule paths and exposes matched allowlisted directives, source paths and metadata. Preview output can contain full existing text for an affected project rule and excerpts of proposed changes. Avoid uploading raw previews or backups with sensitive instructions.
+
+Restore checks UUIDs, UTF-8, single-link files, adapter paths, ownership transitions and exact-byte payload checksums. Checksums detect corruption and do not authenticate the archive author. Legacy payloads have no checksum or historical manifest and require current manifest ownership. A restore can replace newer instructions in a shared managed file only after confirmation and a recovery backup. Backup files request mode 0600 on platforms that support POSIX permission bits. Windows permissions depend on the directory ACL.

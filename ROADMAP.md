@@ -1,8 +1,8 @@
 # Roadmap
 
-## Available in 0.1.0
+## Available in 0.1.1
 
-The local CLI supports ten bundled templates, four agent formats, stack detection, previews, conflict reporting, and versioned maintenance.
+The local CLI supports ten bundled templates, four agent formats, stack detection, line-level previews, agent-specific conflict reporting, backup validation, and confirmed restore with recovery copies.
 
 ## Proposed
 
