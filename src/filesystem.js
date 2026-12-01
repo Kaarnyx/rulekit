@@ -62,7 +62,8 @@ export function snapshot(root, relative) {
 
 export function preflight(root, change) {
   const { file, stats, existingParent } = inspect(root, change.path);
-  if (snapshot(root, change.path).text !== change.before.text) {
+  const current = snapshot(root, change.path);
+  if (current.text !== change.before.text || change.before.mode !== undefined && current.mode !== change.before.mode) {
     throw new Error(`Concurrent change at ${change.path}. Retry after other writers finish.`);
   }
   if (stats) fs.accessSync(file, fs.constants.W_OK);

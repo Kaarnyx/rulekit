@@ -1,6 +1,6 @@
 {
   "name": "rulekit-cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Install and maintain curated AI coding rules across Claude Code, Cursor, Codex, and Windsurf.",
   "type": "module",
   "bin": {

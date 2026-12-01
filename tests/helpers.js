@@ -14,7 +14,10 @@ export function scratch(test) {
 
 export function cli(root, ...args) {
   const result = spawnSync(process.execPath, [bin, '--cwd', root, ...args],
-    { encoding: 'utf8', timeout: 10000, cwd: root });
+    {
+      encoding: 'utf8', timeout: 10000, cwd: root,
+      env: { ...process.env, USERPROFILE: root, HOME: root, CODEX_HOME: '', CLAUDE_CONFIG_DIR: '' },
+    });
   if (result.error) throw result.error;
   return result;
 }

@@ -7,22 +7,30 @@ import { detectStack } from './detect.js';
 import { commit, inspect as inspectPath, preflight, projectRoot, snapshot } from './filesystem.js';
 import { manifestPath, readManifest } from './manifest.js';
 import { plan, status } from './manage.js';
+import { listBackups, planRestore } from './backups.js';
+import { audit } from './rules.js';
+import { describe, preview, printAudit, printPreview } from './preview.js';
 
 const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+const auditFlags = ['context', 'config-root'];
+const previewFlags = ['dry-run', 'json', ...auditFlags];
 const commands = {
+  conflicts: { usage: '', description: 'Inspect supported rule sources and contradictions.', flags: ['agent', 'json', ...auditFlags] },
+  backups: { usage: '', description: 'List project backups and integrity status.', flags: ['json'] },
+  restore: { usage: '<backup-id>', description: 'Restore project rules and save a recovery backup.', flags: ['yes', ...previewFlags] },
   list: { usage: '', description: 'List bundled templates.', flags: ['json'] },
   search: { usage: '<query>', description: 'Search template names, aliases, tags, and descriptions.', flags: ['json'] },
   show: { usage: '<template>', description: 'Print a canonical or agent-specific rule.', flags: ['agent'] },
-  add: { usage: '<template...>', description: 'Install one or more bundled templates.', flags: ['agent', 'dry-run', 'force'] },
-  init: { usage: '', description: 'Detect the local stack and confirm installation.', flags: ['agent', 'yes', 'dry-run', 'force'] },
+  add: { usage: '<template...>', description: 'Install one or more bundled templates.', flags: ['agent', 'force', ...previewFlags] },
+  init: { usage: '', description: 'Detect the local stack and confirm installation.', flags: ['agent', 'yes', 'force', ...previewFlags] },
   status: { usage: '', description: 'Report managed rules, drift, and bundled updates.', flags: ['json'] },
-  update: { usage: '', description: 'Update managed rules from this package.', flags: ['agent', 'dry-run', 'force'] },
-  remove: { usage: '<template...>', description: 'Remove managed rules and preserve other instructions.', flags: ['agent', 'dry-run', 'force'] },
+  update: { usage: '', description: 'Update managed rules from this package.', flags: ['agent', 'force', ...previewFlags] },
+  remove: { usage: '<template...>', description: 'Remove managed rules and preserve other instructions.', flags: ['agent', 'force', ...previewFlags] },
   doctor: { usage: '', description: 'Diagnose project, runtime, and ownership issues.', flags: ['json'] },
 };
 const globalFlags = ['cwd', 'no-color', 'help', 'version'];
 const options = Object.fromEntries([
-  ...['agent', 'cwd'].map(key => [key, { type: 'string' }]),
+  ...['agent', 'cwd', ...auditFlags].map(key => [key, { type: 'string' }]),
   ...['yes', 'dry-run', 'force', 'json', 'no-color', 'help', 'version'].map(key => [key, { type: 'boolean' }]),
 ]);
 options.help.short = 'h';
@@ -32,10 +40,11 @@ function help(command) {
   const heading = 'RuleKit — The missing package manager for AI coding rules.';
   const rows = Object.entries(commands).filter(([key]) => !command || command === key)
     .map(([key, { usage, description, flags }]) => {
-      const args = [key, usage, ...flags.map(flag => `[--${flag}${flag === 'agent' ? ' <agents>' : ''}]`)].filter(Boolean);
+      const args = [key, usage, ...flags.map(flag => `[--${flag}${flag === 'agent' ? ' <agents>' : auditFlags.includes(flag) ? ' <directory>' : ''}]`)].filter(Boolean);
       return `  rulekit ${args.join(' ')}\n    ${description}`;
     });
   return [heading, '', ...rows, '', 'Global options: --cwd <directory>, --no-color, --help, --version',
+    'Discovery: --context <project-relative-directory>, --config-root <isolated-home>.',
     'Agents: claude, cursor, codex, windsurf, all, or a comma-separated list.',
     'Example: rulekit add nextjs typescript --agent claude,codex --dry-run'].join('\n');
 }
@@ -104,8 +113,12 @@ export async function run(argv) {
   }
   if (values.version) { write(version); return 0; }
   if (values.help || !command) { write(help(command)); return 0; }
-  if (definition.usage ? !args.length || command === 'show' && args.length !== 1 : args.length) {
+  if (definition.usage ? !args.length || ['show', 'restore'].includes(command) && args.length !== 1 : args.length) {
     throw usageError(`Expected rulekit ${command}${definition.usage ? ` ${definition.usage}` : ''}.`);
+  }
+  if (command !== 'conflicts' && definition.flags.includes('dry-run') && !values['dry-run']
+      && (values.json || auditFlags.some(flag => values[flag] !== undefined))) {
+    throw usageError('Use --dry-run with preview output and discovery options.');
   }
   const supported = Number(process.versions.node.split('.')[0]) >= 22;
   if (!supported && command !== 'doctor') throw new Error(`Node.js 22 or newer is required. Found ${process.version}.`);
@@ -151,6 +164,59 @@ export async function run(argv) {
     throw error;
   }
 
+  const discovery = { context: values.context, configRoot: values['config-root'] };
+  const completePreview = (operation, agents, detection) => {
+    const current = audit(root, loaded.manifest, agents, discovery);
+    const proposed = operation.changes.length
+      ? audit(root, operation.manifest, agents, { ...discovery, changes: operation.changes }) : null;
+    const report = preview(root, loaded, operation, current, proposed, detection);
+    if (values.json) json(report);
+    else printPreview(report, write);
+  };
+  const guard = () => preflight(root, { path: manifestPath, before: loaded.before, after: loaded.before.text });
+
+  if (command === 'conflicts') {
+    const report = audit(root, loaded.manifest, agentIds ?? [...adapters.keys()], discovery);
+    if (values.json) json(report);
+    else printAudit(report, write);
+    return 0;
+  }
+  if (command === 'backups') {
+    const report = listBackups(root, loaded.manifest);
+    if (values.json) json(report);
+    else {
+      if (!report.backups.length) write('No valid project backups.');
+      for (const backup of report.backups) {
+        write(`${backup.id}  ${backup.integrity}  ${backup.createdAt ?? 'date unavailable'}  ${backup.reason ?? 'legacy'}  ${backup.files.join(', ')}`);
+      }
+      for (const { id, message } of report.issues) warn(JSON.stringify({ id, message }));
+    }
+    return 0;
+  }
+  if (command === 'restore') {
+    const operation = planRestore(root, loaded, args[0]);
+    if (values['dry-run']) {
+      completePreview(operation, [...new Set([...Object.keys(loaded.manifest.agents), ...Object.keys(operation.manifest.agents)])]);
+      return 0;
+    }
+    for (const warning of operation.warnings) warn(warning);
+    if (!operation.changes.length) { write('No changes needed.'); return 0; }
+    if (!values.yes) {
+      if (!interactive) throw usageError('Preview with restore --dry-run, then use restore --yes to confirm in a non-interactive shell.');
+      for (const change of operation.changes) write(`Would ${describe(change)} ${change.path}`);
+      const answer = await ask('Restore these files and save their current contents in a recovery backup? [y/N] ');
+      if (!/^(y|yes)$/i.test(answer)) { write('Restoration cancelled.'); return 0; }
+    }
+    commit(root, operation.changes, { guard: () => {
+      guard();
+      for (const [path, before] of operation.inputs) {
+        if (snapshot(root, path).text !== before.text) throw new Error(`Backup changed during restoration: ${path}`);
+      }
+    } });
+    for (const change of operation.changes) write(`${good('[OK]')} ${describe(change)} ${change.path}`);
+    return 0;
+  }
+
   if (command === 'status' || command === 'doctor') {
     const report = status(root, loaded.manifest, catalog);
     if (command === 'doctor') {
@@ -178,16 +244,19 @@ export async function run(argv) {
     return command === 'doctor' && report.issues.length ? 1 : 0;
   }
 
+  let detection;
   if (command === 'init') {
     const result = detectStack(root);
+    detection = Object.fromEntries(result.found);
     for (const warning of result.warnings) warn(warning);
     if (!result.found.size) {
-      write('No supported stack detected. Run rulekit list and choose templates with rulekit add.');
+      if (values['dry-run']) completePreview({ changes: [], warnings: result.warnings }, agentIds ?? [...adapters.keys()], detection);
+      else write('No supported stack detected. Run rulekit list and choose templates with rulekit add.');
       return 0;
     }
     ids = [...result.found.keys()];
-    write('Detected candidates. Review these signals before installing.');
-    for (const [id, evidence] of result.found) write(`  ${id} — ${evidence.join('; ')}`);
+    if (!values.json) write('Detected candidates. Review these signals before installing.');
+    if (!values.json) for (const [id, evidence] of result.found) write(`  ${id} — ${evidence.join('; ')}`);
     if (!values['dry-run'] && !values.yes && !interactive) throw usageError('Use init --yes to confirm installation in a non-interactive shell.');
   }
   if (command === 'remove') {
@@ -206,20 +275,17 @@ export async function run(argv) {
     throw usageError('One or more templates are not installed for the selected agents.');
   }
   const operation = plan(root, loaded, catalog, { command: install ? 'add' : command, agentIds, ids, force: values.force });
+  if (values['dry-run']) {
+    completePreview(operation, agentIds, detection);
+    return 0;
+  }
   for (const warning of operation.warnings) warn(warning);
   if (command === 'init' && !values.yes && !values['dry-run'] && operation.changes.length) {
     const answer = await ask(`Install ${ids.join(', ')} for ${agentIds.join(', ')}? [y/N] `);
     if (!/^(y|yes)$/i.test(answer)) { write('Installation cancelled.'); return 0; }
   }
   if (!operation.changes.length) { write('No changes needed.'); return 0; }
-  const describe = change => change.after === null ? 'remove' : change.before.text === null ? 'create' : 'update';
-  if (values['dry-run']) {
-    for (const change of operation.changes) write(`Would ${describe(change)} ${change.path}`);
-    return 0;
-  }
-  commit(root, operation.changes, { guard: () => preflight(root, {
-    path: manifestPath, before: loaded.before, after: loaded.before.text,
-  }) });
+  commit(root, operation.changes, { guard });
   for (const change of operation.changes) write(`${good('[OK]')} ${describe(change)} ${change.path}`);
   return 0;
 }

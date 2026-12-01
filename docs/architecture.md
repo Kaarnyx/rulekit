@@ -19,3 +19,11 @@ If interrupted, check that the process has ended, inspect the affected files and
 Unsupported schema versions stop writes. Future schema support should migrate a validated input through explicit steps and persist the migrated manifest as part of the same transaction, with reviewable fixtures for older schemas. A locally older package keeps installed rules from newer versions rather than downgrading them.
 
 Use projects whose directory tree and local writers you trust. Path checks reduce link and traversal risk but cannot eliminate races with a hostile process able to rename directories in the same tree. See [security](../SECURITY.md).
+
+## Rule discovery
+
+The audit in `src/rules.js` reads supported agent paths from the selected root, its explicit context chain and known user configuration locations. It yields source metadata and bounded, allowlisted matches. The same audit accepts a virtual overlay of the planned changes so the preview can report current and proposed conflicts without materializing either rules or backup files. The preview builds line changes from snapshots with a bounded diff table and falls back to listing the changed span for large comparisons.
+
+## Backup records
+
+New runs retain the v0.1.0 flat payload filenames and include a `backup.json` record with the UUID, creation time, reason, manifest snapshots, file modes and SHA-256 digests of exact bytes. The normalized hashes in the live manifest continue to represent the installed template baseline. This lets restored customizations surface as modified in status. Restore checks that affected agent manifest configurations still match the expected post-operation state and keeps other agents' entries. A restore also stages a recovery run holding the bytes it replaces. A legacy payload can be restored if its destination is currently owned and its shared markers are valid. It retains current manifest state.

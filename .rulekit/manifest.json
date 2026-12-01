@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "agents": {
+    "codex": {
+      "created": true,
+      "rules": {
+        "core": {
+          "version": "1.0.0",
+          "path": "AGENTS.md",
+          "section": "core",
+          "hash": "f1c1250e541fc627c641e1be844c75704acf42fcd70b7953722314eabe8faf42"
+        },
+        "nodejs": {
+          "version": "1.0.0",
+          "path": "AGENTS.md",
+          "section": "nodejs",
+          "hash": "bfe64efcd153708a1e92bcecab9df576811042ef5a439910166cd34eba1257ce"
+        }
+      }
+    }
+  }
+}
