@@ -1,11 +1,11 @@
-# RuleKit v0.1.2 release candidate
+# RuleKit v0.1.2
 
-v0.1.1 is the current published release. This candidate adds an opt-in strict conflict check and hardens local discovery, filesystem writes and backup recovery. It retains all four adapters, ten technology templates and zero runtime dependencies.
+[RuleKit v0.1.2](https://github.com/Kaarnyx/rulekit/releases/tag/v0.1.2) adds an opt-in strict conflict check and hardens local discovery, filesystem writes and backup recovery. It retains all four adapters, ten technology templates and zero runtime dependencies.
 
-## Use strict mode from a candidate checkout
+## Use strict mode
 
 ```sh
-node bin/rulekit.js conflicts --agent all --strict --json
+npx --yes '--package=github:Kaarnyx/rulekit#v0.1.2' rulekit conflicts --agent all --strict --json
 ```
 
 | Exit code | Result |
@@ -27,4 +27,4 @@ Conflict checks and dry runs remain advisory by default. Strict mode is read-onl
 
 Use RuleKit only in project directories you control. Concurrent hostile filesystem changes can still exploit the time between checking and using a path. Backup hashes detect corruption, while archive authenticity depends on trusted provenance. Legacy backups have no checksums and require current manifest ownership. Keep backup payloads and raw preview or conflict output out of shared logs if they contain private instructions or paths. See the [security policy](../SECURITY.md).
 
-Before publishing, verify all nine Linux, Windows and macOS CI jobs, the offline package contents and installation, and explicit maintainer approval for the reviewed commit and package.
+The release validation recorded **65 passing tests** and **18 successful CI jobs**. The [pull request](https://github.com/Kaarnyx/rulekit/actions/runs/46835094711) and the `main` push each ran nine jobs across Linux, Windows and macOS on Node.js 22, 24 and 26. The CI check includes offline package content and installation verification.
