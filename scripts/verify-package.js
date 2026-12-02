@@ -34,7 +34,8 @@ try {
   const catalog = loadCatalog();
   const expected = ['package.json', 'README.md', 'LICENSE', 'CHANGELOG.md', 'bin/rulekit.js',
     'src/adapters/index.js', 'src/catalog.js', 'src/cli.js', 'src/detect.js', 'src/filesystem.js',
-    'src/backups.js', 'src/manage.js', 'src/manifest.js', 'src/preview.js', 'src/rules.js', 'src/sections.js', 'templates/core/rules.md', 'templates/core/version.json'];
+    'src/backups.js', 'src/manage.js', 'src/manifest.js', 'src/preview.js', 'src/rules.js', 'src/sections.js', 'src/terminal.js',
+    'templates/core/rules.md', 'templates/core/version.json'];
   for (const id of catalog.templates.keys()) {
     for (const filename of ['rules.md', 'template.json']) {
       expected.push(`templates/${id}/${filename}`);
@@ -57,6 +58,9 @@ try {
   assert.equal(JSON.parse(run(['list', '--json'])).length, catalog.templates.size);
   assert.deepEqual(JSON.parse(run(['backups', '--json'])), { backups: [], issues: [] });
   assert.deepEqual(JSON.parse(run(['conflicts', '--agent', 'codex', '--config-root', scratch, '--json'])).conflicts, []);
+  const strict = JSON.parse(run(['conflicts', '--agent', 'all', '--strict', '--config-root', scratch, '--json']));
+  assert.deepEqual(strict.conflicts, []);
+  assert.deepEqual(strict.incomplete, []);
   const demo = run(['add', 'nextjs', '--agent', 'claude']);
   assert.match(readFileSync(path.join(scratch, 'CLAUDE.md'), 'utf8'), /rulekit:start:nextjs/);
   assert.match(run(['remove', 'nextjs']), /remove CLAUDE.md/);

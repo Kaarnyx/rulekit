@@ -2,7 +2,7 @@ import path from 'node:path';
 import { manifestPath } from './manifest.js';
 import { sections } from './sections.js';
 
-const split = text => text?.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+const split = text => text?.match(/[^\n]*(?:\n|$)/g).filter(line => line.length) ?? [];
 const visible = value => JSON.stringify(value).slice(1, -1)
   .replace(/[\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, char => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
 
@@ -84,7 +84,9 @@ export function printAudit(report, write) {
   for (const source of report.sources) {
     write(`  Source ${displayPath(source.path)} [${source.agent}, ${source.scope}, ${source.context}, ${source.applicability}, ${source.ownership}]`);
   }
-  if (!report.conflicts.length) write('  No supported conflicts found.');
+  if (!report.conflicts.length) {
+    write(report.incomplete.length ? '  No supported conflicts found in examined sources.' : '  No supported conflicts found.');
+  }
   for (const { agent, category, statements, precedence } of report.conflicts) {
     write(`  Conflict [${agent}/${category}]`);
     for (const side of statements) write(`    ${displayPath(side.path)}:${side.line} [${side.scope}] ${side.statement}`);
@@ -92,7 +94,8 @@ export function printAudit(report, write) {
     write(`    Precedence: ${precedence.status}${winner ? ` — ${winner.statement} (${displayPath(winner.path)}:${winner.line})` : ''}. Model behavior is not guaranteed.`);
     write(`    Documentation: ${precedence.documentation}`);
   }
-  for (const note of report.notes) write(`  Note: ${visible(note)}`);
+  const incomplete = new Set(report.incomplete);
+  for (const note of report.notes) write(`  ${incomplete.has(note) ? 'Incomplete' : 'Note'}: ${visible(note)}`);
 }
 
 export function printPreview(report, write) {

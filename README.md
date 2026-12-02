@@ -12,27 +12,27 @@ Install and maintain stack-specific instructions for Claude Code, Cursor, Codex,
 
 ![Animated terminal demo showing the RuleKit version, template list, Next.js dry run, installation, and status](assets/demo.gif)
 
-[v0.1.1 terminal transcript](docs/demo-v0.1.1.md) | [v0.1.0 static demo](assets/demo.svg) | [Release v0.1.0 and downloads](https://github.com/Kaarnyx/rulekit/releases/tag/v0.1.0)
+[v0.1.1 terminal transcript](docs/demo-v0.1.1.md) | [v0.1.0 static demo](assets/demo.svg) | [Current release v0.1.1](https://github.com/Kaarnyx/rulekit/releases/tag/v0.1.1)
 
 ## Quick start
 
 Install Node.js 22 or newer and Git. Open a terminal in the project where you want to manage rules. Preview the files RuleKit would write, then install and inspect the result:
 
 ```sh
-npx --yes '--package=github:Kaarnyx/rulekit#v0.1.0' rulekit add nextjs --agent claude --dry-run
-npx --yes '--package=github:Kaarnyx/rulekit#v0.1.0' rulekit add nextjs --agent claude
-npx --yes '--package=github:Kaarnyx/rulekit#v0.1.0' rulekit status
+npx --yes '--package=github:Kaarnyx/rulekit#v0.1.1' rulekit add nextjs --agent claude --dry-run
+npx --yes '--package=github:Kaarnyx/rulekit#v0.1.1' rulekit add nextjs --agent claude
+npx --yes '--package=github:Kaarnyx/rulekit#v0.1.1' rulekit status
 ```
 
 This example manages a section in `CLAUDE.md` and records ownership in `.rulekit/manifest.json`. Use `npx.cmd` if PowerShell blocks the script shim. Replace `status` with `list` to see the templates or with `--version` to check the installed version.
 
 ## Installation options
 
-- **GitHub tag.** The quick start pins v0.1.0. For a preview of the latest default branch, omit `#v0.1.0` from the package specifier.
-- **Release TGZ.** Download `rulekit-cli-0.1.0.tgz` from the [v0.1.0 release](https://github.com/Kaarnyx/rulekit/releases/tag/v0.1.0), put it in your project directory, and run `npm install --save-dev ./rulekit-cli-0.1.0.tgz` followed by `npm exec -- rulekit list`.
-- **Source ZIP.** Download and extract `rulekit-v0.1.0.zip`, then run `node bin/rulekit.js list` from the extracted directory.
+- **GitHub tag.** The quick start pins the current release, v0.1.1.
+- **Release TGZ.** If the [v0.1.1 release](https://github.com/Kaarnyx/rulekit/releases/tag/v0.1.1) includes `rulekit-cli-0.1.1.tgz`, download it to your project directory and run `npm install --save-dev ./rulekit-cli-0.1.1.tgz` followed by `npm exec -- rulekit list`.
+- **Source ZIP.** Download and extract the source ZIP from the v0.1.1 release, then run `node bin/rulekit.js list` from the extracted directory.
 
-GitHub is the primary distribution channel. The examples above pin the published v0.1.0 release. To try the v0.1.1 commands below before publication, use a source checkout and replace `rulekit` with `node bin/rulekit.js`. See the [v0.1.1 release notes](docs/release-v0.1.1.md). npm registry publication is postponed.
+GitHub is the primary distribution channel. **v0.1.1 is the current release.** See the [v0.1.1 release notes](docs/release-v0.1.1.md) for conflict auditing and backup restoration. **v0.1.2 is an unpublished candidate.** To try its strict mode, run `node bin/rulekit.js conflicts --agent all --strict --json` from a checkout containing the candidate. See the [candidate release notes](docs/release-v0.1.2.md).
 
 ## Features
 
@@ -79,7 +79,7 @@ See [activation and scope](docs/agent-compatibility.md) and the [live compatibil
 | `status` | List ownership, drift, and bundled updates | `--json` |
 | `update` | Apply revisions bundled in the running release | `--agent`, `--dry-run`, `--force` |
 | `remove <template...>` | Remove the selected rules | `--agent`, `--dry-run`, `--force` |
-| `conflicts` | Audit local rules and supported contradictions (v0.1.1) | `--agent`, `--json`, `--context`, `--config-root` |
+| `conflicts` | Audit local rules and supported contradictions | `--agent`, `--json`, `--strict`, `--context`, `--config-root` |
 | `backups` | List backups and integrity findings (v0.1.1) | `--json` |
 | `restore <backup-id>` | Preview or confirm restoration (v0.1.1) | `--yes`, `--dry-run`, `--json`, `--context`, `--config-root` |
 | `doctor` | Diagnose metadata, rule drift, and permission issues | `--json` |
@@ -91,24 +91,24 @@ Use `--cwd <directory>` for project operations, `--no-color` or `NO_COLOR` for p
 The examples use the GitHub package. In a source checkout, use `node bin/rulekit.js` in place of the GitHub command prefix.
 
 ```sh
-npx --yes '--package=github:Kaarnyx/rulekit#v0.1.0' rulekit add nextjs --agent claude
-npx --yes '--package=github:Kaarnyx/rulekit#v0.1.0' rulekit add react --agent cursor
-npx --yes '--package=github:Kaarnyx/rulekit#v0.1.0' rulekit add fastapi --agent codex
-npx --yes '--package=github:Kaarnyx/rulekit#v0.1.0' rulekit add rust --agent windsurf
-npx --yes '--package=github:Kaarnyx/rulekit#v0.1.0' rulekit status --json
-npx --yes '--package=github:Kaarnyx/rulekit#v0.1.0' rulekit update --dry-run
-npx --yes '--package=github:Kaarnyx/rulekit#v0.1.0' rulekit remove rust --agent windsurf
+npx --yes '--package=github:Kaarnyx/rulekit#v0.1.1' rulekit add nextjs --agent claude
+npx --yes '--package=github:Kaarnyx/rulekit#v0.1.1' rulekit add react --agent cursor
+npx --yes '--package=github:Kaarnyx/rulekit#v0.1.1' rulekit add fastapi --agent codex
+npx --yes '--package=github:Kaarnyx/rulekit#v0.1.1' rulekit add rust --agent windsurf
+npx --yes '--package=github:Kaarnyx/rulekit#v0.1.1' rulekit status --json
+npx --yes '--package=github:Kaarnyx/rulekit#v0.1.1' rulekit update --dry-run
+npx --yes '--package=github:Kaarnyx/rulekit#v0.1.1' rulekit remove rust --agent windsurf
 ```
 
 ## Automatic stack detection
 
-Use `npx --yes '--package=github:Kaarnyx/rulekit#v0.1.0' rulekit init --agent codex --dry-run` to review the signals behind each candidate. When satisfied, run `npx --yes '--package=github:Kaarnyx/rulekit#v0.1.0' rulekit init --agent codex` and confirm. In CI, use `--yes` with an explicit agent. Detection uses selected root-level package dependencies and configuration filenames, plus FastAPI dependency declarations and Supabase CLI configuration. Signals can be incomplete in a monorepo. Run from the intended package directory or use `--cwd`.
+Use `npx --yes '--package=github:Kaarnyx/rulekit#v0.1.1' rulekit init --agent codex --dry-run` to review the signals behind each candidate. When satisfied, run `npx --yes '--package=github:Kaarnyx/rulekit#v0.1.1' rulekit init --agent codex` and confirm. In CI, use `--yes` with an explicit agent. Detection uses selected root-level package dependencies and configuration filenames, plus FastAPI dependency declarations and Supabase CLI configuration. Signals can be incomplete in a monorepo. Run from the intended package directory or use `--cwd`.
 
 ## Combining multiple templates
 
 ```sh
-npx --yes '--package=github:Kaarnyx/rulekit#v0.1.0' rulekit add nextjs typescript tailwind supabase --agent claude,codex
-npx --yes '--package=github:Kaarnyx/rulekit#v0.1.0' rulekit add nextjs --agent all
+npx --yes '--package=github:Kaarnyx/rulekit#v0.1.1' rulekit add nextjs typescript tailwind supabase --agent claude,codex
+npx --yes '--package=github:Kaarnyx/rulekit#v0.1.1' rulekit add nextjs --agent all
 ```
 
 Aliases and repeated IDs resolve to one rule per agent. Every installation includes one shared workflow for each selected agent.
@@ -130,6 +130,10 @@ rulekit update --force --dry-run --json
 `--context` selects an existing project-relative directory for nested discovery. `--config-root` substitutes an isolated home for personal rule discovery. RuleKit reads only the supported rule paths and does not print entire personal rule files. Project diffs can include sensitive text. Review them locally before sharing.
 
 The matcher recognizes whole English directives like `Use pnpm`, `Package manager: npm`, `Indentation: tabs`, `Use 2 spaces for indentation`, `Formatter: Prettier`, and opposite `Use ESLint` and `Do not use ESLint` directives. Supported package managers are npm, pnpm, Yarn and Bun. Supported formatters are Prettier, Biome and dprint. The explicit use/avoid list also includes TypeScript, JavaScript and Docker. The matcher skips fenced and indented code and HTML comments. It does not interpret arbitrary prose, agent configuration or imported files, and does not automatically resolve conflicts. See [agent compatibility](docs/agent-compatibility.md) for documented precedence and conditional rules.
+
+Conflict checks and dry runs are advisory by default. In v0.1.2, add `--strict` to `conflicts` to make it a read-only CI gate. Exit code `0` means the supported scan completed and any conflicts had documented precedence. Exit code `1` means at least one conflict has unknown or context-dependent precedence, or the analysis was incomplete. Exit code `2` indicates invalid CLI usage. Documented precedence describes loading or precedence guidance and does not guarantee model behavior.
+
+With `--json`, a completed or incomplete audit writes a single JSON report to stdout, including when strict mode returns `1`. The `incomplete` array lists blockers such as invalid managed markers, unreadable sources, ambiguous paths and reached scan limits. The `notes` array includes those diagnostics and informational scope limits, such as the exclusion of Cursor Account User Rules and Team Rules. Use `--config-root` with a CI-controlled directory for reproducible local configuration discovery.
 
 ## Restore a backup
 

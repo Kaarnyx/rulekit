@@ -12,7 +12,7 @@ export function sections(text, file) {
   for (let index = 0; index < all.length; index += 2) {
     const [start, end] = all.slice(index, index + 2);
     const id = start[2];
-    const prefix = text.slice(0, start.index).match(/(?:\r?\n){2}$/)?.[0];
+    const prefix = text.slice(Math.max(0, start.index - 4), start.index).match(/(?:\r?\n){2}$/)?.[0];
     if (start[1] !== 'start' || end[1] !== 'end' || id !== end[2] || found.has(id) || !prefix) fail();
     const from = start.index - prefix.length;
     const to = end.index + end[0].length;

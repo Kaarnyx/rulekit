@@ -47,11 +47,23 @@ export function detectStack(root) {
   }
   const pyproject = read('pyproject.toml');
   if (pyproject) {
-    const withoutComments = pyproject.replace(/^\s*#.*$/gm, '');
-    if (/^\s*fastapi\s*=/im.test(withoutComments)
-        || /["']fastapi(?=\s*[<>=!~;@\['"])/i.test(
-          [...withoutComments.matchAll(/^\s*dependencies\s*=\s*\[([\s\S]*?)^\s*\]|^\s*dependencies\s*=\s*\[([^\n]*)\]/gm)]
-            .map(match => match[1] ?? match[2]).join('\n'))) {
+    let dependencies = false;
+    let candidate = false;
+    const foundFastapi = pyproject.split(/\r?\n/).some(rawLine => {
+      const line = rawLine.trim();
+      if (line.startsWith('#')) return false;
+      if (/^fastapi\s*=/i.test(line)) return true;
+      const opening = /^dependencies\s*=\s*\[/.exec(line);
+      if (!opening && !dependencies) return false;
+      if (opening) candidate = false;
+      const entries = opening ? line.slice(opening[0].length) : line;
+      // Extras and markers can contain brackets inside a quoted requirement.
+      const end = /^(?:"[^"]*"|'[^']*'|[^"'\]])*\]/.exec(entries);
+      dependencies = !end;
+      candidate ||= /["']fastapi(?=\s*[<>=!~;@\['"])/i.test(end?.[0] ?? entries);
+      return !dependencies && candidate;
+    });
+    if (foundFastapi) {
       add('fastapi', 'pyproject.toml appears to declare fastapi');
     }
   }
