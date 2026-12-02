@@ -79,3 +79,11 @@ npx.cmd --yes '--package=github:Kaarnyx/rulekit#v0.1.0' rulekit remove nextjs --
 ```
 
 For future releases, update the version and changelog, run all checks, and build assets from the exact commit selected for the new tag. Use GitHub Issues for general bugs and the private advisory workflow for vulnerabilities.
+
+## v0.1.2 release verification
+
+Record the redacted security and secret-scan findings, regression results, offline package verification, and all nine Linux, Windows, and macOS matrix results for the candidate. Verify the local commit identity against the maintainer's GitHub noreply identity before creating the release commit. Keep addresses and local paths out of shared review logs.
+
+Exercise `conflicts --agent all --strict --json` against isolated fixtures. Verify exit `0` for a complete scan with no unresolved supported conflicts, exit `1` for unresolved precedence or incomplete discovery, and exit `2` for invalid usage. Verify that the advisory invocation and dry runs still succeed on supported conflicts.
+
+Record explicit maintainer approval of the exact reviewed commit and verified package before tagging or publishing.

@@ -1,32 +1,60 @@
 import * as fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
+import { terminalText } from './terminal.js';
 
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-const maxBytes = 2 * 1024 * 1024;
+export const maxFileBytes = 2 * 1024 * 1024;
 export const digest = text => createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex');
 
 export function projectRoot(input) {
-  const root = fs.realpathSync(input);
+  const root = fs.realpathSync.native(input);
   if (!fs.statSync(root).isDirectory()) throw new Error('--cwd must select an existing directory.');
   return root;
 }
 
-export function inspect(root, relative, { allowDirectory = false } = {}) {
+function hasExactName(parent, name) {
+  const directory = fs.opendirSync(parent);
+  try {
+    // Some case-folding filesystems return the caller's spelling from realpath.
+    for (let examined = 0; examined < 4096; examined++) {
+      const entry = directory.readSync();
+      if (!entry) return false;
+      if (entry.name === name) return true;
+    }
+    throw new Error('Could not verify exact path spelling within 4,096 directory entries.');
+  } finally {
+    directory.closeSync();
+  }
+}
+
+export function isProjectRelativePath(relative) {
   const parts = relative.split('/');
-  if (!parts.every(part => /^[\w.-]+$/.test(part) && part !== '.' && part !== '..'
-      && !part.endsWith('.') && !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part))) {
+  return relative.length <= 4096 && parts.length <= 64 && parts.every(part => part.length <= 255
+      && /^[\w.-]+$/.test(part) && part !== '.' && part !== '..'
+      && !part.endsWith('.') && !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part));
+}
+
+export function inspect(root, relative, { allowDirectory = false } = {}) {
+  if (!isProjectRelativePath(relative)) {
     throw new Error(`Unsafe project path: ${relative}`);
   }
-  if (fs.lstatSync(root).isSymbolicLink() || fs.realpathSync(root) !== root) {
+  if (fs.lstatSync(root).isSymbolicLink() || fs.realpathSync.native(root) !== root) {
     throw new Error('The selected project directory changed. Rerun from a trusted directory.');
   }
   let current = root;
+  const parts = relative.split('/');
   for (const [index, part] of parts.entries()) {
     current = path.join(current, part);
     const stats = fs.lstatSync(current, { throwIfNoEntry: false });
     if (!stats) return { file: path.join(root, ...parts), stats: null, existingParent: path.dirname(current) };
     if (stats.isSymbolicLink()) throw new Error(`Refusing symbolic link or junction: ${relative}`);
+    if (fs.realpathSync.native(current) !== current || !hasExactName(path.dirname(current), part)) {
+      throw Object.assign(
+        new Error(`Ambiguous path or filename capitalization mismatch: ${relative}. Use the exact on-disk spelling.`),
+        { code: 'RULEKIT_PATH_SPELLING' },
+      );
+    }
     const last = index === parts.length - 1;
     if (!last && stats.isDirectory()) continue;
     if (last && (stats.isFile() && stats.nlink === 1 || allowDirectory && stats.isDirectory())) {
@@ -36,16 +64,21 @@ export function inspect(root, relative, { allowDirectory = false } = {}) {
   }
 }
 
-export function snapshot(root, relative) {
-  const { file, stats } = inspect(root, relative);
+export function snapshot(root, relative, { reserve } = {}) {
+  return readInspected(inspect(root, relative), relative, reserve);
+}
+
+function readInspected({ file, stats }, relative, reserve) {
   if (!stats) return { text: null, mode: undefined };
-  const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0)
+    | (fs.constants.O_NONBLOCK ?? 0));
   try {
     const actual = fs.fstatSync(fd);
     if (!actual.isFile() || actual.nlink !== 1 || actual.ino !== stats.ino || actual.dev !== stats.dev) {
       throw new Error(`File changed while opening ${relative}. Retry after other writers finish.`);
     }
-    if (actual.size > maxBytes) throw new Error(`File exceeds the 2 MiB safety limit: ${relative}`);
+    if (actual.size > maxFileBytes) throw new Error(`File exceeds the 2 MiB safety limit: ${relative}`);
+    reserve?.(actual.size);
     const buffer = Buffer.alloc(actual.size + 1);
     let size = 0;
     while (size < buffer.length) {
@@ -53,7 +86,11 @@ export function snapshot(root, relative) {
       if (!count) break;
       size += count;
     }
-    if (size !== actual.size) throw new Error(`File changed while reading ${relative}. Retry.`);
+    const final = fs.fstatSync(fd);
+    if (size !== actual.size || final.nlink !== 1 || final.size !== actual.size
+        || final.mtimeMs !== actual.mtimeMs || final.ctimeMs !== actual.ctimeMs) {
+      throw new Error(`File changed while reading ${relative}. Retry.`);
+    }
     return { text: decoder.decode(buffer.subarray(0, size)), mode: actual.mode & 0o777 };
   } finally {
     fs.closeSync(fd);
@@ -61,14 +98,15 @@ export function snapshot(root, relative) {
 }
 
 export function preflight(root, change) {
-  const { file, stats, existingParent } = inspect(root, change.path);
-  const current = snapshot(root, change.path);
+  const target = inspect(root, change.path);
+  const { file, stats, existingParent } = target;
+  const current = readInspected(target, change.path);
   if (current.text !== change.before.text || change.before.mode !== undefined && current.mode !== change.before.mode) {
     throw new Error(`Concurrent change at ${change.path}. Retry after other writers finish.`);
   }
   if (stats) fs.accessSync(file, fs.constants.W_OK);
   fs.accessSync(existingParent, fs.constants.W_OK | fs.constants.X_OK);
-  if (change.after !== null && Buffer.byteLength(change.after) > maxBytes) {
+  if (change.after !== null && Buffer.byteLength(change.after) > maxFileBytes) {
     throw new Error(`Planned output exceeds the 2 MiB safety limit: ${change.path}`);
   }
 }
@@ -130,8 +168,12 @@ export function commit(root, changes, { apply = writeChange, guard = () => {} } 
     ensureParents(root, '.rulekit/lock', created);
     const lockPath = inspect(root, '.rulekit/lock').file;
     try {
-      fs.closeSync(fs.openSync(lockPath, 'wx', 0o600));
-      lock = lockPath;
+      const fd = fs.openSync(lockPath, 'wx', 0o600);
+      try {
+        lock = fs.fstatSync(fd, { bigint: true });
+      } finally {
+        fs.closeSync(fd);
+      }
     } catch (error) {
       if (error.code === 'EEXIST') {
         throw new Error('Another RuleKit operation holds .rulekit/lock. If no process is running, remove the stale lock and rerun status.');
@@ -170,7 +212,10 @@ export function commit(root, changes, { apply = writeChange, guard = () => {} } 
   } finally {
     if (lock) {
       try {
-        fs.unlinkSync(inspect(root, '.rulekit/lock').file);
+        const { file } = inspect(root, '.rulekit/lock');
+        const current = fs.lstatSync(file, { bigint: true });
+        if (current.dev !== lock.dev || current.ino !== lock.ino) throw new Error('RuleKit lock was replaced.');
+        fs.unlinkSync(file);
       } catch (error) {
         throw new Error(`Could not remove RuleKit lock after ${committed ? 'commit' : 'failure'}: ${error.message}`);
       }
@@ -181,7 +226,7 @@ export function commit(root, changes, { apply = writeChange, guard = () => {} } 
           fs.rmdirSync(inspect(root, directory, { allowDirectory: true }).file);
         } catch (error) {
           if (!['ENOENT', 'ENOTEMPTY', 'EEXIST'].includes(error.code)) {
-            process.stderr.write(`RuleKit: could not clean up ${directory}: ${error.message}\n`);
+            process.stderr.write(`RuleKit: could not clean up ${terminalText(directory)}: ${terminalText(error.message)}\n`);
           }
         }
       }

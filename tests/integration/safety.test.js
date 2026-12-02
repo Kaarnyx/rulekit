@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { cli, scratch } from '../helpers.js';
@@ -9,6 +9,7 @@ import { readManifest } from '../../src/manifest.js';
 
 const statePath = '.rulekit/manifest.json';
 const backupsPath = '.rulekit/backups';
+const MiB = 1024 * 1024;
 
 function put(root, file, content) {
   const target = path.join(root, file);
@@ -262,4 +263,428 @@ test('v0.1.0 flat backup is recoverable only with current ownership', t => {
   assert.deepEqual(read(root, statePath), manifest);
   put(root, `${backupsPath}/${id}/CLAUDE.md.bak`, 'Unowned');
   assert.match(cli(root, 'restore', id, '--yes').stderr, /without current manifest ownership/);
+});
+
+test('managed targets respect actual filename lookup and preserve mismatched files', t => {
+  const root = scratch(t);
+  put(root, 'agents.md', 'Use npm');
+  const insensitive = existsSync(path.join(root, 'AGENTS.md'));
+  const result = cli(root, 'add', 'nodejs', '--agent', 'codex');
+  if (insensitive) {
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /capitalization mismatch/);
+    assert.ok(!existsSync(path.join(root, statePath)));
+  } else {
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(read(root, 'AGENTS.md').toString(), /rulekit:start:nodejs/);
+  }
+  assert.equal(read(root, 'agents.md').toString(), 'Use npm');
+});
+
+test('Windsurf distinguishes separate case variants from an alias and gives no winner', t => {
+  const root = scratch(t);
+  put(root, 'AGENTS.md', 'Use npm');
+  const insensitive = existsSync(path.join(root, 'agents.md'));
+  if (!insensitive) put(root, 'agents.md', 'Use pnpm');
+  const report = json(root, 'conflicts', '--agent', 'windsurf', '--config-root', root);
+  assert.deepEqual(report.sources.map(source => source.path), (insensitive ? ['AGENTS.md'] : ['AGENTS.md', 'agents.md'])
+    .map(name => path.join(root, name)));
+  assert.equal(report.conflicts.length, insensitive ? 0 : 1);
+  if (!insensitive) {
+    assert.equal(report.conflicts[0].precedence.status, 'unknown');
+    assert.equal(report.conflicts[0].precedence.winner, null);
+    assert.ok(report.notes.some(note => note.includes('ambiguous AGENTS.md capitalization')));
+  }
+});
+
+test('overlapping discovery roots report a canonical source once per agent', t => {
+  const parent = scratch(t);
+  mkdirSync(path.join(parent, '.codex'));
+  const root = path.join(parent, '.codex');
+  put(root, 'AGENTS.md', 'Use npm');
+  const alias = path.join(parent, 'alias');
+  symlinkSync(root, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  const report = json(alias, 'conflicts', '--agent', 'codex', '--config-root', parent);
+  assert.deepEqual(report.sources.map(({ path, scope }) => [path, scope]), [[
+    path.join(root, 'AGENTS.md'), 'repository',
+  ]]);
+  assert.deepEqual(report.conflicts, []);
+});
+
+test('hard links are excluded from discovery and cannot become managed output', t => {
+  const root = scratch(t);
+  const outside = scratch(t);
+  put(outside, 'original.md', 'Use npm');
+  linkSync(path.join(outside, 'original.md'), path.join(root, 'AGENTS.md'));
+  const report = json(root, 'conflicts', '--agent', 'codex');
+  assert.deepEqual(report.sources, []);
+  assert.ok(report.notes.some(note => note.includes('single-link')));
+  assert.match(cli(root, 'add', 'nodejs', '--agent', 'codex').stderr, /single-link/);
+  assert.equal(read(outside, 'original.md').toString(), 'Use npm');
+});
+
+test('an unreadable Codex override does not establish fallback precedence', t => {
+  const root = scratch(t);
+  const config = scratch(t);
+  put(config, '.codex/AGENTS.md', 'Use npm');
+  put(root, 'AGENTS.md', 'Use pnpm');
+  put(root, 'AGENTS.override.md', Buffer.from([0xff]));
+  const report = json(root, 'conflicts', '--agent', 'codex', '--config-root', config);
+  assert.deepEqual(report.sources.map(source => source.scope), ['global']);
+  assert.deepEqual(report.conflicts, []);
+  assert.ok(report.notes.some(note => note.includes('AGENTS.override.md')));
+});
+
+test('CLI diagnostics and JSON serialization escape terminal control characters', t => {
+  const root = scratch(t);
+  const control = '\u001b\u009b\u202e';
+  const result = cli(root, 'add', 'nodejs', '--agent', control);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /\\u001b\\u009b\\u202e/);
+  assert.doesNotMatch(result.stderr, /[\u001b\u009b\u202e]/);
+  put(root, statePath, JSON.stringify({ schemaVersion: 1, agents: { [control]: {} } }));
+  const doctor = cli(root, 'doctor', '--json');
+  assert.equal(doctor.status, 1);
+  assert.doesNotMatch(doctor.stdout, /[\u001b\u009b\u202e]/);
+  assert.ok(JSON.parse(doctor.stdout).issues[0].includes(control));
+});
+
+test('directory budgets count entries unrelated to rule discovery and backup listing', t => {
+  const root = scratch(t);
+  const rules = '.cursor/rules';
+  for (let index = 0; index < 257; index++) put(root, `${rules}/ignore-${index}.txt`, '');
+  put(root, `${rules}/project.mdc`, 'Use npm');
+  const report = json(root, 'conflicts', '--agent', 'cursor');
+  assert.deepEqual(report.sources, []);
+  assert.ok(report.notes.some(note => note.includes('rule-directory entry limit')));
+  for (let index = 0; index < 513; index++) put(root, `${backupsPath}/ignore-${index}.txt`, '');
+  assert.match(cli(root, 'backups').stderr, /exceeds 512 entries/);
+});
+
+test('stack detection handles requirements with brackets and skips an unfinished array', t => {
+  const root = scratch(t);
+  put(root, 'pyproject.toml', '[project]\ndependencies = [\n' + '\n'.repeat(10000) + '  "fastapi[standard]>=0.100"\n');
+  const args = ['init', '--dry-run', '--agent', 'codex', '--config-root', root];
+  assert.deepEqual(json(root, ...args).detection, {});
+  put(root, 'pyproject.toml', '[project]\ndependencies = ["fastapi[standard]>=0.100"]\n');
+  assert.ok(Object.hasOwn(json(root, ...args).detection, 'fastapi'));
+});
+
+test('rejects unknown fields in manifests and backup records', t => {
+  const { root, id, manifest, baseline } = forceFixture(t);
+  const extra = JSON.parse(manifest);
+  extra.agents.codex.rules.core.extra = 'unexpected';
+  put(root, statePath, JSON.stringify(extra));
+  assert.match(cli(root, 'update').stderr, /Invalid manifest rule/);
+  put(root, statePath, manifest);
+  const file = `${backupsPath}/${id}/backup.json`;
+  const record = JSON.parse(read(root, file));
+  record.files[0].extra = 'unexpected';
+  put(root, file, JSON.stringify(record));
+  assert.match(cli(root, 'restore', id, '--yes').stderr, /unauthorized backup entry/);
+  assert.equal(read(root, 'AGENTS.md').toString(), baseline);
+});
+
+function strictReport(root, expected, ...args) {
+  const result = cli(root, 'conflicts', '--strict', '--json', ...args);
+  assert.equal(result.status, expected, result.stderr);
+  assert.equal(result.stderr, '');
+  return JSON.parse(result.stdout);
+}
+
+test('strict mode passes an empty audit and reports filesystem scope limits as informational', t => {
+  const root = scratch(t);
+  const report = strictReport(root, 0, '--agent', 'all', '--config-root', root);
+  assert.deepEqual(report.conflicts, []);
+  assert.deepEqual(report.incomplete, []);
+  assert.ok(report.notes.some(note => note.includes('Account User Rules and Team Rules')));
+  put(root, '.cursor/rules/empty.mdc', '---\n---\nUse npm');
+  assert.deepEqual(strictReport(root, 0, '--agent', 'cursor', '--config-root', root).incomplete, []);
+});
+
+test('strict mode passes documented precedence without guaranteeing model behavior', t => {
+  const root = scratch(t);
+  const config = scratch(t);
+  put(config, '.codex/AGENTS.md', 'Use pnpm');
+  put(root, 'AGENTS.md', 'Use npm');
+  const report = strictReport(root, 0, '--agent', 'all', '--config-root', config);
+  assert.deepEqual(report.incomplete, []);
+  assert.equal(report.conflicts.length, 1);
+  assert.deepEqual(report.conflicts[0].precedence, {
+    status: 'documented', winner: 1, documentation: report.conflicts[0].precedence.documentation,
+    modelBehaviorGuaranteed: false,
+  });
+});
+
+test('unknown precedence fails strict mode while advisory commands and dry runs pass', t => {
+  const root = scratch(t);
+  put(root, 'CLAUDE.md', 'Use npm\nUse pnpm');
+  const scope = ['--agent', 'claude', '--config-root', root];
+  const report = strictReport(root, 1, ...scope);
+  assert.equal(report.conflicts[0].precedence.status, 'unknown');
+  assert.equal(report.conflicts[0].precedence.winner, null);
+  assert.deepEqual(report.incomplete, []);
+  assert.deepEqual(json(root, 'conflicts', ...scope), report);
+  assert.equal(json(root, 'add', 'nodejs', '--dry-run', ...scope).current.conflicts[0].precedence.status, 'unknown');
+});
+
+test('context-dependent precedence fails strict mode without a winner', t => {
+  const root = scratch(t);
+  put(root, '.cursor/rules/always.mdc', '---\nalwaysApply: true\n---\nUse pnpm');
+  put(root, '.cursor/rules/conditional.mdc', '---\nglobs: "*.js"\n---\nUse npm');
+  const report = strictReport(root, 1, '--agent', 'cursor', '--config-root', root);
+  assert.equal(report.conflicts[0].precedence.status, 'context-dependent');
+  assert.equal(report.conflicts[0].precedence.winner, null);
+  assert.deepEqual(report.incomplete, []);
+});
+
+test('strict mode fails on unreadable sources, invalid manifests and ambiguous paths', t => {
+  const root = scratch(t);
+  const config = scratch(t);
+  put(root, 'AGENTS.override.md', Buffer.from([0xff]));
+  put(root, 'AGENTS.md', 'Use pnpm');
+  const args = ['--agent', 'codex', '--config-root', config];
+  const unreadable = strictReport(root, 1, ...args);
+  assert.deepEqual(unreadable.sources, []);
+  assert.match(unreadable.incomplete.join('\n'), /AGENTS\.override\.md/);
+  assert.equal(cli(root, 'conflicts', ...args).status, 0);
+  put(root, '.cursor/rules/rule.MDC', 'Use pnpm');
+  const ambiguous = strictReport(root, 1, '--agent', 'cursor', '--config-root', config);
+  assert.match(ambiguous.incomplete.join('\n'), /ambiguous rule extension/);
+  put(root, statePath, '{');
+  const invalidManifest = strictReport(root, 1, ...args);
+  assert.match(invalidManifest.incomplete.join('\n'), /Invalid JSON.*manifest/);
+  assert.deepEqual(invalidManifest.sources, []);
+});
+
+test('strict mode catches a source limit reached inside a rules folder', t => {
+  const root = scratch(t);
+  const config = scratch(t);
+  for (let index = 0; index < 128; index++) {
+    put(root, `.cursor/rules/rule-${index}.mdc`, 'Use npm');
+  }
+  const args = ['--agent', 'cursor', '--config-root', config];
+  assert.equal(strictReport(root, 0, ...args).sources.length, 128);
+  put(root, '.cursor/rules/zzz.mdc', 'Use pnpm');
+  const report = strictReport(root, 1, ...args);
+  assert.equal(report.sources.length, 128);
+  assert.match(report.incomplete.join('\n'), /128 sources/);
+});
+
+test('strict mode distinguishes exact directive limits from truncated discovery', t => {
+  const root = scratch(t);
+  const file = 'CLAUDE.md';
+  const args = ['--agent', 'claude', '--config-root', root];
+  const directives = 'Package manager: npm\n'.repeat(64);
+  put(root, file, directives);
+  assert.deepEqual(strictReport(root, 0, ...args).incomplete, []);
+  put(root, file, directives + 'Package manager: pnpm\n');
+  const incomplete = strictReport(root, 1, ...args);
+  assert.deepEqual(incomplete.conflicts, []);
+  assert.match(incomplete.incomplete.join('\n'), /64 matches/);
+});
+
+test('long directive whitespace cannot amplify conflict output', t => {
+  const root = scratch(t);
+  put(root, 'CLAUDE.md', `Package manager:${' '.repeat(100000)}npm\nPackage manager: pnpm`);
+  const report = strictReport(root, 1, '--agent', 'claude', '--config-root', root);
+  assert.deepEqual(report.incomplete, []);
+  const [side] = report.conflicts[0].statements;
+  assert.equal(side.value, 'npm');
+  assert.ok(side.statement.length <= 1025);
+});
+
+test('strict mode reports when the cumulative source read budget is exhausted', t => {
+  const root = scratch(t);
+  const content = Buffer.alloc(2 * 1024 * 1024, 0x23);
+  for (let index = 0; index < 9; index++) put(root, `.cursor/rules/rule-${index}.mdc`, content);
+  const report = strictReport(root, 1, '--agent', 'cursor', '--config-root', root);
+  assert.equal(report.sources.length, 8);
+  assert.match(report.incomplete.join('\n'), /16 MiB/);
+});
+
+test('strict mode reserves exit code 2 for invalid usage', t => {
+  const root = scratch(t);
+  for (const args of [
+    ['conflicts', '--strict=1'], ['conflicts', '--strict', '--agent', 'missing'],
+    ['conflicts', '--strict', 'extra'], ['conflicts', '--strict', '--context', '../outside'],
+    ['conflicts', '--strict', '--context', 'missing'], ['update', '--dry-run', '--strict'],
+  ]) {
+    const result = cli(root, ...args, '--json');
+    assert.equal(result.status, 2, result.stderr);
+    assert.equal(result.stdout, '');
+    assert.ok(result.stderr);
+  }
+});
+
+test('strict mode leaves both project and configuration files unchanged', t => {
+  const root = scratch(t);
+  const config = scratch(t);
+  put(root, 'CLAUDE.md', 'Use pnpm');
+  put(config, '.claude/CLAUDE.md', 'Use npm');
+  const capture = () => [root, path.join(config, '.claude')].map(directory => {
+    const file = path.join(directory, 'CLAUDE.md');
+    return [readdirSync(directory), statSync(directory).mtimeMs, statSync(file).mtimeMs, readFileSync(file)];
+  });
+  const before = capture();
+  strictReport(root, 1, '--agent', 'claude', '--config-root', config);
+  const human = cli(root, 'conflicts', '--strict', '--agent', 'claude', '--config-root', config);
+  assert.equal(human.status, 1);
+  assert.match(human.stdout, /Precedence: unknown/);
+  assert.deepEqual(capture(), before);
+  assert.ok(!existsSync(path.join(root, '.rulekit')));
+});
+
+test('invalid embedded backup manifests do not leak parser excerpts', t => {
+  const { root, id } = forceFixture(t);
+  const file = `${backupsPath}/${id}/backup.json`;
+  const record = JSON.parse(read(root, file));
+  const marker = 'synthetic-private-marker';
+  record.beforeManifest = marker;
+  put(root, file, JSON.stringify(record));
+  const result = cli(root, 'restore', id, '--yes');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Invalid JSON in a backup manifest/);
+  assert.ok(!result.stderr.includes(marker));
+});
+
+test('malformed managed markers fail strict mode without changing project files', t => {
+  const root = scratch(t);
+  success(root, 'add', 'nodejs', '--agent', 'codex');
+  put(root, 'AGENTS.md', '\n\n<!-- rulekit:start:core -->\nUse npm\n');
+  const scope = ['--agent', 'codex', '--config-root', root];
+  const files = ['AGENTS.md', statePath];
+  const capture = () => ({
+    root: readdirSync(root),
+    state: readdirSync(path.join(root, '.rulekit')),
+    files: files.map(file => [read(root, file), statSync(path.join(root, file)).mtimeMs]),
+  });
+  const before = capture();
+  const report = strictReport(root, 1, ...scope);
+  assert.deepEqual(report.conflicts, []);
+  assert.match(report.incomplete.join('\n'), /invalid managed markers at AGENTS\.md/);
+  assert.deepEqual(json(root, 'conflicts', ...scope), report);
+  assert.deepEqual(capture(), before);
+});
+
+test('generated backups include absent files needed for the manifest transition', t => {
+  const root = scratch(t);
+  success(root, 'add', 'nodejs', '--agent', 'cursor');
+  const edited = '.cursor/rules/rulekit-core.mdc';
+  const absent = '.cursor/rules/rulekit-nodejs.mdc';
+  put(root, edited, 'Edited core rule');
+  // Keep ownership in the manifest while removing the file.
+  unlinkSync(path.join(root, absent));
+  success(root, 'remove', 'nodejs', '--agent', 'cursor', '--force');
+  const { backups: [backup], issues } = json(root, 'backups');
+  assert.deepEqual(issues, []);
+  assert.equal(backup.integrity, 'verified');
+  assert.ok(backup.files.includes(absent));
+  success(root, 'restore', backup.id, '--yes');
+  assert.equal(read(root, edited).toString(), 'Edited core rule');
+  assert.ok(!existsSync(path.join(root, absent)));
+  assert.deepEqual(json(root, 'backups').issues, []);
+});
+
+test('oversized generated backup metadata is rejected before any project writes', t => {
+  const root = scratch(t);
+  success(root, 'add', 'nodejs', '--agent', 'codex');
+  const edited = read(root, 'AGENTS.md').toString().replace('## Project workflow', '## Edited workflow');
+  put(root, 'AGENTS.md', edited);
+  const manifest = read(root, statePath).toString() + ' '.repeat(MiB);
+  put(root, statePath, manifest);
+  const result = cli(root, 'update', '--force');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Planned backup metadata exceeds the 2 MiB/);
+  assert.equal(read(root, 'AGENTS.md').toString(), edited);
+  assert.equal(read(root, statePath).toString(), manifest);
+  assert.deepEqual(readdirSync(path.join(root, '.rulekit')), ['manifest.json']);
+});
+
+test('restore accepts metadata at 2 MiB and rejects oversized metadata or payloads before writes', t => {
+  const { root, id, baseline, edited, manifest } = forceFixture(t);
+  const base = `${backupsPath}/${id}`;
+  const metadata = `${base}/backup.json`;
+  const payload = `${base}/AGENTS.md.bak`;
+  const original = read(root, metadata);
+  const padded = Buffer.concat([original, Buffer.alloc(2 * MiB - original.length, 0x20)]);
+  put(root, metadata, padded);
+  assert.equal(json(root, 'backups').backups[0].integrity, 'verified');
+  put(root, metadata, Buffer.concat([padded, Buffer.from(' ')]));
+  const largeMetadata = cli(root, 'restore', id, '--yes');
+  assert.equal(largeMetadata.status, 1);
+  assert.match(largeMetadata.stderr, /2 MiB safety limit: .*backup\.json/);
+  put(root, metadata, original);
+  put(root, payload, Buffer.alloc(2 * MiB + 1, 0x20));
+  const largePayload = cli(root, 'restore', id, '--yes');
+  assert.equal(largePayload.status, 1);
+  assert.match(largePayload.stderr, /2 MiB safety limit: .*AGENTS\.md\.bak/);
+  assert.equal(read(root, 'AGENTS.md').toString(), baseline);
+  assert.deepEqual(read(root, statePath), manifest);
+  assert.deepEqual(readdirSync(path.join(root, backupsPath)), [id]);
+  put(root, metadata, padded);
+  put(root, payload, edited);
+  success(root, 'restore', id, '--yes');
+  assert.equal(read(root, 'AGENTS.md').toString(), edited);
+});
+
+test('generation and restore enforce the same 16 MiB cumulative backup boundary', t => {
+  const root = scratch(t);
+  const ids = ['nodejs', 'react', 'typescript', 'nextjs', 'tailwind', 'fastapi', 'supabase', 'go'];
+  const files = ids.map(id => `.cursor/rules/rulekit-${id}.mdc`);
+  success(root, 'add', ...ids, '--agent', 'cursor');
+  for (const file of files) put(root, file, 'edited');
+  success(root, 'update', '--force');
+  const [original] = readdirSync(path.join(root, backupsPath));
+  const metadataLength = statSync(path.join(root, backupsPath, original, 'backup.json')).size;
+  const size = 2 * MiB - metadataLength;
+  const last = files.at(-1);
+  for (const file of files) put(root, file, Buffer.alloc(file === last ? size + 1 : 2 * MiB, 0x78));
+  const manifest = read(root, statePath);
+  const exceeded = cli(root, 'update', '--force');
+  assert.equal(exceeded.status, 1);
+  assert.match(exceeded.stderr, /cumulative 16 MiB safety limit/);
+  for (const file of files) assert.deepEqual(read(root, file), Buffer.alloc(file === last ? size + 1 : 2 * MiB, 0x78));
+  assert.deepEqual(read(root, statePath), manifest);
+  assert.deepEqual(readdirSync(path.join(root, backupsPath)), [original]);
+
+  put(root, last, Buffer.alloc(size, 0x78));
+  success(root, 'update', '--force');
+  const { backups, issues } = json(root, 'backups');
+  assert.deepEqual(issues, []);
+  const { id } = backups.find(backup => backup.id !== original);
+  const base = path.join(root, backupsPath, id);
+  assert.equal(readdirSync(base).reduce((sum, name) => sum + statSync(path.join(base, name)).size, 0), 16 * MiB);
+  const beforeRestore = read(root, last);
+  const metadata = `${backupsPath}/${id}/backup.json`;
+  const exactMetadata = read(root, metadata);
+  put(root, metadata, Buffer.concat([exactMetadata, Buffer.from(' ')]));
+  const restore = cli(root, 'restore', id, '--yes');
+  assert.equal(restore.status, 1);
+  assert.match(restore.stderr, /Backup exceeds the cumulative read limit/);
+  assert.deepEqual(read(root, last), beforeRestore);
+  assert.deepEqual(read(root, statePath), manifest);
+  assert.equal(readdirSync(path.join(root, backupsPath)).length, 2);
+  put(root, metadata, exactMetadata);
+  success(root, 'restore', id, '--yes');
+  assert.deepEqual(read(root, last), Buffer.alloc(size, 0x78));
+  assert.deepEqual(json(root, 'backups').issues, []);
+});
+
+test('the backup directory accepts the 512th entry and rejects another before writes', t => {
+  const { root, id, edited, manifest } = forceFixture(t);
+  const existing = path.join(root, backupsPath);
+  for (let count = 1; count < 511; count++) put(root, `${backupsPath}/fixture-${count}`, '');
+  put(root, 'AGENTS.md', edited);
+  success(root, 'update', '--force');
+  assert.equal(readdirSync(existing).length, 512);
+  assert.equal(json(root, 'backups').backups.length, 2);
+  put(root, 'AGENTS.md', edited);
+  const result = cli(root, 'update', '--force');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /512-entry limit/);
+  assert.equal(read(root, 'AGENTS.md').toString(), edited);
+  assert.deepEqual(read(root, statePath), manifest);
+  assert.ok(existsSync(path.join(existing, id)));
+  assert.equal(readdirSync(existing).length, 512);
 });

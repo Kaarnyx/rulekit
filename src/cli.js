@@ -7,15 +7,16 @@ import { detectStack } from './detect.js';
 import { commit, inspect as inspectPath, preflight, projectRoot, snapshot } from './filesystem.js';
 import { manifestPath, readManifest } from './manifest.js';
 import { plan, status } from './manage.js';
-import { listBackups, planRestore } from './backups.js';
+import { assertBackupCapacity, listBackups, planRestore } from './backups.js';
 import { audit } from './rules.js';
 import { describe, preview, printAudit, printPreview } from './preview.js';
+import { terminalJson, terminalText } from './terminal.js';
 
 const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const auditFlags = ['context', 'config-root'];
 const previewFlags = ['dry-run', 'json', ...auditFlags];
 const commands = {
-  conflicts: { usage: '', description: 'Inspect supported rule sources and contradictions.', flags: ['agent', 'json', ...auditFlags] },
+  conflicts: { usage: '', description: 'Inspect supported rule sources and contradictions. Opt in to a CI gate with --strict.', flags: ['agent', 'json', 'strict', ...auditFlags] },
   backups: { usage: '', description: 'List project backups and integrity status.', flags: ['json'] },
   restore: { usage: '<backup-id>', description: 'Restore project rules and save a recovery backup.', flags: ['yes', ...previewFlags] },
   list: { usage: '', description: 'List bundled templates.', flags: ['json'] },
@@ -31,7 +32,7 @@ const commands = {
 const globalFlags = ['cwd', 'no-color', 'help', 'version'];
 const options = Object.fromEntries([
   ...['agent', 'cwd', ...auditFlags].map(key => [key, { type: 'string' }]),
-  ...['yes', 'dry-run', 'force', 'json', 'no-color', 'help', 'version'].map(key => [key, { type: 'boolean' }]),
+  ...['yes', 'dry-run', 'force', 'json', 'strict', 'no-color', 'help', 'version'].map(key => [key, { type: 'boolean' }]),
 ]);
 options.help.short = 'h';
 options.version.short = 'v';
@@ -99,12 +100,13 @@ export async function run(argv) {
   const { values } = parsed;
   const [command, ...args] = parsed.positionals;
   const definition = Object.hasOwn(commands, command) ? commands[command] : undefined;
-  const write = value => process.stdout.write(`${value}\n`);
-  const json = value => write(JSON.stringify(value, null, 2));
-  const warn = value => process.stderr.write(`RuleKit: ${value}\n`);
+  const writeRaw = value => process.stdout.write(`${value}\n`);
+  const write = value => writeRaw(terminalText(value));
+  const json = value => writeRaw(terminalJson(value, 2));
+  const warn = value => process.stderr.write(`RuleKit: ${terminalText(value)}\n`);
   const interactive = Boolean(process.stdin.isTTY && process.stderr.isTTY);
   const color = Boolean(process.stdout.isTTY && !values['no-color'] && !Object.hasOwn(process.env, 'NO_COLOR'));
-  const good = value => color ? `\x1b[32m${value}\x1b[0m` : value;
+  const printChange = change => writeRaw(`${color ? '\x1b[32m[OK]\x1b[0m' : '[OK]'} ${terminalText(`${describe(change)} ${change.path}`)}`);
   if (command && !definition) throw usageError(`Unknown command "${command}".`);
   for (const flag of Object.keys(values)) {
     if (!globalFlags.includes(flag) && !definition?.flags.includes(flag)) {
@@ -112,7 +114,7 @@ export async function run(argv) {
     }
   }
   if (values.version) { write(version); return 0; }
-  if (values.help || !command) { write(help(command)); return 0; }
+  if (values.help || !command) { writeRaw(help(command)); return 0; }
   if (definition.usage ? !args.length || ['show', 'restore'].includes(command) && args.length !== 1 : args.length) {
     throw usageError(`Expected rulekit ${command}${definition.usage ? ` ${definition.usage}` : ''}.`);
   }
@@ -146,16 +148,26 @@ export async function run(argv) {
   if (command === 'show') {
     const template = catalog.templates.get(ids[0]);
     if (agentIds?.length > 1) throw usageError('Choose a single agent for show.');
-    write(agentIds ? adapters.get(agentIds[0]).render(template).trimEnd() : template.body);
+    const body = agentIds ? adapters.get(agentIds[0]).render(template).trimEnd() : template.body;
+    writeRaw(body.split('\n').map(terminalText).join('\n'));
     return 0;
   }
 
   let root;
   let loaded;
+  const reportConflicts = report => {
+    if (values.json) json(report);
+    else printAudit(report, write);
+    return values.strict && (report.incomplete.length
+      || report.conflicts.some(conflict => conflict.precedence.status !== 'documented')) ? 1 : 0;
+  };
   try {
     root = projectRoot(values.cwd ?? process.cwd());
     loaded = readManifest(root);
   } catch (error) {
+    if (command === 'conflicts' && values.strict) {
+      return reportConflicts({ sources: [], conflicts: [], notes: [error.message], incomplete: [error.message] });
+    }
     if (command === 'doctor') {
       if (values.json) json({ node: process.version, entries: [], issues: [error.message] });
       else write(`Issue: ${error.message}`);
@@ -173,13 +185,13 @@ export async function run(argv) {
     if (values.json) json(report);
     else printPreview(report, write);
   };
-  const guard = () => preflight(root, { path: manifestPath, before: loaded.before, after: loaded.before.text });
+  const guard = operation => {
+    preflight(root, { path: manifestPath, before: loaded.before, after: loaded.before.text });
+    if (operation.changes.some(change => change.backup)) assertBackupCapacity(root);
+  };
 
   if (command === 'conflicts') {
-    const report = audit(root, loaded.manifest, agentIds ?? [...adapters.keys()], discovery);
-    if (values.json) json(report);
-    else printAudit(report, write);
-    return 0;
+    return reportConflicts(audit(root, loaded.manifest, agentIds ?? [...adapters.keys()], discovery));
   }
   if (command === 'backups') {
     const report = listBackups(root, loaded.manifest);
@@ -208,12 +220,12 @@ export async function run(argv) {
       if (!/^(y|yes)$/i.test(answer)) { write('Restoration cancelled.'); return 0; }
     }
     commit(root, operation.changes, { guard: () => {
-      guard();
+      guard(operation);
       for (const [path, before] of operation.inputs) {
         if (snapshot(root, path).text !== before.text) throw new Error(`Backup changed during restoration: ${path}`);
       }
     } });
-    for (const change of operation.changes) write(`${good('[OK]')} ${describe(change)} ${change.path}`);
+    for (const change of operation.changes) printChange(change);
     return 0;
   }
 
@@ -285,7 +297,7 @@ export async function run(argv) {
     if (!/^(y|yes)$/i.test(answer)) { write('Installation cancelled.'); return 0; }
   }
   if (!operation.changes.length) { write('No changes needed.'); return 0; }
-  commit(root, operation.changes, { guard });
-  for (const change of operation.changes) write(`${good('[OK]')} ${describe(change)} ${change.path}`);
+  commit(root, operation.changes, { guard: () => guard(operation) });
+  for (const change of operation.changes) printChange(change);
   return 0;
 }
